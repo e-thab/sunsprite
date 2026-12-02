@@ -5,7 +5,8 @@ import { TypeScriptWorker } from 'monaco-editor/esm/vs/language/typescript/tsWor
 import { typescript as ts } from 'monaco-editor/esm/vs/language/typescript/lib/typescriptServices.js'
 // Type-only: a value import would bundle a second copy of the whole compiler
 // into this worker, next to the one Monaco's tsWorker.js already carries.
-import type { Node, SemanticClassificationFormat } from 'typescript'
+import type { Diagnostic, Node, SemanticClassificationFormat } from 'typescript'
+import { rewordFunctionNotPrintable } from './diagnosticWording'
 
 // SemanticClassificationFormat.TwentyTwenty, spelled out for the reason above.
 const TWENTY_TWENTY_FORMAT = '2020' as SemanticClassificationFormat.TwentyTwenty
@@ -23,6 +24,14 @@ const TWENTY_TWENTY_FORMAT = '2020' as SemanticClassificationFormat.TwentyTwenty
 // proxy, which forwards any method name it's asked for.
 
 class SunspriteTypeScriptWorker extends TypeScriptWorker {
+	/** Monaco's own semantic diagnostics, with some of TypeScript's wording replaced by clearer messages. */
+	override async getSemanticDiagnostics(fileName: string): Promise<Diagnostic[]> {
+		const diagnostics = await super.getSemanticDiagnostics(fileName)
+		const sourceFile = this.getLanguageService().getProgram()?.getSourceFile(fileName)
+		if (!sourceFile) return diagnostics
+		return diagnostics.map((diagnostic) => rewordFunctionNotPrintable(diagnostic, sourceFile) ?? diagnostic)
+	}
+
 	/**
 	 * Flat `[start, length, classification]` triples over the given range, in
 	 * TypeScript's "2020" encoding: `(tokenType + 1) << 8 | modifierBits`.

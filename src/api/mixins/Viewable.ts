@@ -96,12 +96,12 @@ export function Viewable<Base extends Class>(base: Base) {
             if (this._refObj) this._refObj.setVisible(false)
         }
 
-        _sendToFrontLayer() {
+        _sendToFront() {
             // temp private
             // TODO: Send to front layer
         }
 
-        _sendToBackLayer() {
+        _sendToBack() {
             // temp private
             // TODO: Send to back layer
         }
@@ -117,6 +117,10 @@ export function Viewable<Base extends Class>(base: Base) {
         _sendToLayerBelow(other: Viewable) {
             // temp private
             // TODO: Send to layer below other
+        }
+        _sendToLayerBetween(back: Viewable, front: Viewable) {
+            // temp private
+            // TODO: Send to layer between two others
         }
     }
 }

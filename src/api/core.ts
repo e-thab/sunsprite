@@ -390,7 +390,9 @@ export function _registerPropUpdater(id: string, updater: (() => any)) {
 
 function _runPropUpdaters() {
 	for (const [, updater] of _propUpdaters) {
-		updater()
+		// Updaters call user functions (a Label's text getter, a Line's endpoint),
+		// so a throw is reported and pauses the game like any other user error.
+		runUserCallback(updater, undefined)
 	}
 }
 

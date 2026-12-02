@@ -1,7 +1,6 @@
 // Calculate distance from a line only on the axis perpendicular to it.
 // i.e. for a vertical line, distanceTo(line) returns only the distance on x
 
-import type { Returnable } from "@api/types"
 import { _clearPropUpdater, _registerPropUpdater, resizeReactors, camera, _getNextObjectId, scene } from "@api/core"
 import { Destructible, Rotatable, Timeable, Viewable, type RotatableProps, type ViewableProps } from "./mixins"
 import { Vector2, type Vector2Like } from "@api/Vector2"
@@ -9,13 +8,25 @@ import Phaser from "phaser"
 
 type LineProps = RotatableProps & ViewableProps & {
     /** Position of end point A. */
-    pointA?: Returnable<Vector2Like>
+    pointA?: Vector2Like
     /** Position of end point B. */
-    pointB?: Returnable<Vector2Like>
+    pointB?: Vector2Like
     /** The color of the line. */
     color?: string
     /** The thickness of the line. (Default = 2) */
     thickness?: number // weight?
+}
+
+/**
+ * Vector2.from for an end point, with a pointer to bindPointA/bindPointB when a JS
+ * script passes a function, the way these setters used to accept one.
+ */
+function toEndPoint(point: Vector2Like, name: 'pointA' | 'pointB'): Vector2 {
+    if (typeof point === 'function') {
+        const bind = name === 'pointA' ? 'bindPointA' : 'bindPointB'
+        throw new TypeError(`Line ${name} can't be a function. To keep it updated every frame, use line.${bind}(() => ...)`)
+    }
+    return Vector2.from(point)
 }
 
 export default class Line extends 
@@ -65,46 +76,63 @@ export default class Line extends
         // this.queueShow()
     }
     
-    /** Position of end point A. */
+    /** Position of end point A. Directly setting it stops bindPointA(). */
     get pointA(): Vector2 {
         return this._pointA
     }
-    set pointA(pointA: Returnable<Vector2Like>) {
-        // To make these returnable setters work, each object and property needs a unique
-        // ID, built with an incrementing integer from core for the object and just a
-        // string for the property name.
-        const propId = this._id + 'pointA'
-
-        if (typeof pointA === 'function') {
-            _registerPropUpdater(propId, () => {
-                this._pointA = Vector2.from(pointA())
-                this._updatePoints()
-            })
-            return
-        }
-        _clearPropUpdater(propId)
-        this._pointA = Vector2.from(pointA)
+    set pointA(pointA: Vector2Like) {
+        _clearPropUpdater(this._id + 'pointA')
+        this._pointA = toEndPoint(pointA, 'pointA')
         this._updatePoints()
     }
     
-    /** Position of end point B. */
+    /** Position of end point B. Directly setting it stops bindPointB(). */
     get pointB(): Vector2 {
         return this._pointB
     }
-    set pointB(pointB: Returnable<Vector2Like>) {
-        // Template for how 
-        const propId = this._id + 'pointB'
-
-        if (typeof pointB === 'function') {
-            _registerPropUpdater(propId, () => {
-                this._pointB = Vector2.from(pointB())
-                this._updatePoints()
-            })
-            return
-        }
-        _clearPropUpdater(propId)
-        this._pointB = Vector2.from(pointB)
+    set pointB(pointB: Vector2Like) {
+        _clearPropUpdater(this._id + 'pointB')
+        this._pointB = toEndPoint(pointB, 'pointB')
         this._updatePoints()
+    }
+
+    /**
+     * Automatically updates end point A each frame. `func` runs once per frame, and the
+     * point moves to whatever position it returns. Directly setting `pointA`, or calling
+     * `setPoints`, stops it.
+     *
+     * ```js
+     * const leash = new Line().bindPointA(() => player.position)
+     * ```
+     */
+    bindPointA(func: () => Vector2Like): this {
+        // Updater IDs are the object's unique ID plus the property name
+        const update = () => {
+            this._pointA = Vector2.from(func())
+            this._updatePoints()
+        }
+        _registerPropUpdater(this._id + 'pointA', update)
+        update()
+        return this
+    }
+
+    /**
+     * Automatically updates end point B each frame. `func` runs once per frame, and the
+     * point moves to whatever position it returns. Directly setting `pointB`, or calling
+     * `setPoints`, stops it.
+     *
+     * ```js
+     * const leash = new Line().bindPointB(() => player.position)
+     * ```
+     */
+    bindPointB(func: () => Vector2Like): this {
+        const update = () => {
+            this._pointB = Vector2.from(func())
+            this._updatePoints()
+        }
+        _registerPropUpdater(this._id + 'pointB', update)
+        update()
+        return this
     }
 
     get _colorNum(): number {
@@ -138,10 +166,12 @@ export default class Line extends
         )
     }
 
-    /** Set both endpoints of the line at once. */
+    /** Set both endpoints of the line at once. Stops bindPointA() and bindPointB(). */
     setPoints(pointA: Vector2Like, pointB: Vector2Like) {
-        this._pointA = Vector2.from(pointA)
-        this._pointB = Vector2.from(pointB)
+        _clearPropUpdater(this._id + 'pointA')
+        _clearPropUpdater(this._id + 'pointB')
+        this._pointA = toEndPoint(pointA, 'pointA')
+        this._pointB = toEndPoint(pointB, 'pointB')
         this._updatePoints()
     }
 
@@ -156,5 +186,24 @@ export default class Line extends
 
     _onResize() {
         this._updatePoints()
+    }
+
+    /**
+     * Remove this object from the game. Does not automatically destroy any variables
+     * it might be assigned to or remove it from any arrays it might belong to. You'll
+     * have to do that yourself.
+     * 
+     * If you need to destroy a variable, set it to null. e.g.
+     * let variable = new Sprite()
+     * // later, when ready to destroy:
+     * variable = null
+     * 
+     * [See the docs page on removing an object from an array.]()
+     */
+    destroy() {
+        // Stop bound end points from updating a destroyed line
+        _clearPropUpdater(this._id + 'pointA')
+        _clearPropUpdater(this._id + 'pointB')
+        super.destroy()
     }
 }

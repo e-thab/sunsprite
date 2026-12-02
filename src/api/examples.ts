@@ -275,15 +275,15 @@ let hovered = null
 // One name tag, moved to whichever planet the mouse is over
 const tag = new Label({ text: '', size: 16, color: Colors.White, layer: 20, visible: false })
 
-// A Line's endpoints can be functions. It calls them every frame to stay attached.
+// bindPointA/bindPointB call a function every frame, so the beam stays attached
 const beam = new Line({
-    pointA: () => sun.position,
-    pointB: () => selected ? selected.body.position : sun.position,
     color: Colors.White,
     thickness: 2,
     alpha: 0.4,
     layer: 1,
 })
+    .bindPointA(() => sun.position)
+    .bindPointB(() => selected ? selected.body.position : sun.position)
 
 function randomName() {
     return Random.letter(true) + Random.char('aeiou') + Random.char('lmnrstvz') + Random.char('aeiou') + '-' + Random.integer(1, 99)
