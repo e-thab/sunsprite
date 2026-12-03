@@ -8,7 +8,14 @@ export type Action = (...args: any[]) => void
 export type Predicate = (...args: any[]) => boolean
 export type Returnable<T> = T | (() => T)
 export type Optional<T> = T | undefined | null
-export type Printable = { toString(): string | undefined }
+/**
+ * Anything that can be shown as text, except functions: every value but null and
+ * undefined has a toString(), so without `call?: never` a function would count too
+ * (e.g. print(getScore) with the () forgotten, or a Label text getter with no return).
+ */
+export type Printable = { toString(): string; call?: never }
+/** A value that can be shown as text: a string, number, or boolean. null and undefined show as "null" and "undefined". */
+export type TextValue = string | number | boolean | null | undefined
 
 /**
  * A running smoothDamp or smoothFollow. `await` it to wait until it finishes, or call `stop()` to end it early.
@@ -168,12 +175,26 @@ export class Mouse {
 		this._pointer = pointer
 	}
 
+	/** Internal. The mouse's x/y are world coordinates: see Camera._toSpaceOf. */
+	get _ui(): boolean {
+		return false
+	}
+
+	/**
+	 * The pointer in the main camera's Phaser coordinates. Not the pointer's own worldX/worldY:
+	 * Phaser points those at whichever camera last hit-tested it, which is the UI camera
+	 * whenever the mouse is over a UI object.
+	 */
+	_phaserWorldPoint(): Phaser.Math.Vector2 {
+		return camera._cam.getWorldPoint(this._pointer.x, this._pointer.y)
+	}
+
 	get x(): number {
-		return this._pointer.worldX - camera.width / 2 * camera.zoom
+		return this._phaserWorldPoint().x - camera.width / 2 * camera.zoom
 	}
 
 	get y(): number {
-		return -this._pointer.worldY + camera.height / 2 * camera.zoom
+		return -this._phaserWorldPoint().y + camera.height / 2 * camera.zoom
 	}
 
 	get screenX(): number {

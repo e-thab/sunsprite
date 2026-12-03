@@ -90,7 +90,7 @@ type AnchorPoint =
 type AlignableLike = { x: number, y: number, width: number, height: number }
 
 /**
- * An image: the name of an image file in your project, like 'player.png', or a URL.
+ * An image: the name of an image file in your project, like 'player.png', a name you gave one with load(), or a URL.
  *
  * ImageFile is the project's own image names, declared per project by
  * CodeEditor.vue (see projectAssetsLib) so they complete inside the quotes.
@@ -101,7 +101,7 @@ type AlignableLike = { x: number, y: number, width: number, height: number }
  */
 type ImageSource = ImageFile | (string & {})
 
-/** A sound: the name of an audio file in your project, like 'jump.mp3', or a URL. See ImageSource. */
+/** A sound: the name of an audio file in your project, like 'jump.mp3', a name you gave one with load(), or a URL. See ImageSource. */
 type AudioSource = AudioFile | (string & {})
 
 /**
@@ -130,7 +130,11 @@ interface Smoothing extends Promise<void> {
 /** Names of T's properties that hold a number or Vector2, used by smoothDamp and smoothFollow */
 type SmoothableKey<T> = { [K in keyof T]: T[K] extends number | Vector2 ? K : never }[keyof T]
 
-type Printable = { toString(): string }
+/** Anything that can be shown as text: a string, number, object, and so on, but not a function. */
+type Printable = { toString(): string; call?: never }
+
+/** A value that can be shown as text: a string, number, or boolean. null and undefined show as "null" and "undefined". */
+type TextValue = string | number | boolean | null | undefined
 
 type Optional<T> = T | undefined | null
 
@@ -352,17 +356,58 @@ declare type AlignableProps = {
 
     /** Position at the vertical center of the right edge of this object. */
     centerRight?: Vector2Like
+
+    /**
+     * Keeps this object in place and the same size on the screen as the camera moves and
+     * zooms, like a UI element.
+     */
+    pinned?: boolean
 }`
-export const alignableApi = `    /** X coordinate at the left edge of this object. */
+export const alignableApi = `    /**
+     * Whether this object stays in place and the same size on the screen as the camera moves
+     * and zooms, like a UI element. Moving or resizing a pinned object pins it at its new
+     * position and size. Setting this is the same as calling pin() or unpin().
+     */
+    pinned: boolean
+
+    /**
+     * Keep this object in place and the same size on the screen, wherever and however big it
+     * is right now, as the camera moves and zooms. Good for something that only needs to
+     * stick to the screen temporarily. For UI that always stays on the screen, use a UI
+     * object instead, like \`new UI.Label()\`.
+     *
+     * \`\`\`js
+     * marker.goToScreen(Screen.topLeft, 'topLeft')
+     * marker.pin()
+     * \`\`\`
+     */
+    pin(): void
+
+    /** Stop keeping this object in place on the screen. It stays where it is, at its current size, in the world. */
+    unpin(): void
+
+    /**
+     * X coordinate at the left edge of this object (its leftmost point, if rotated).
+     * Setting it resizes the object, keeping the right edge in place.
+     */
     left: number
 
-    /** X coordinate at the right edge of this object. */
+    /**
+     * X coordinate at the right edge of this object (its rightmost point, if rotated).
+     * Setting it resizes the object, keeping the left edge in place.
+     */
     right: number
 
-    /** Y coordinate at the top edge of this object. */
+    /**
+     * Y coordinate at the top edge of this object (its highest point, if rotated).
+     * Setting it resizes the object, keeping the bottom edge in place.
+     */
     top: number
 
-    /** Y coordinate at the bottom edge of this object. */
+    /**
+     * Y coordinate at the bottom edge of this object (its lowest point, if rotated).
+     * Setting it resizes the object, keeping the top edge in place.
+     */
     bottom: number
 
     /** Position at the top left corner of this object. */
@@ -421,7 +466,7 @@ export const alignableApi = `    /** X coordinate at the left edge of this objec
      * @param other New world position.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position.
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
      */
     goTo(other: Vector2Like, anchor?: AnchorPoint): void
 
@@ -437,7 +482,7 @@ export const alignableApi = `    /** X coordinate at the left edge of this objec
      * @param other New position relative to the screen.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position.
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
      */
     goToScreen(other: Vector2Like, anchor?: AnchorPoint): void`
 
@@ -451,6 +496,9 @@ declare type PositionableProps = {
 
     /** Position in the world. */
     position?: Vector2Like
+
+    /** Keeps this object in place on the screen as the camera moves. */
+    pinned?: boolean
 }`
 export const positionableApi = `    /** Horizontal position in the world. */
     x: number
@@ -463,11 +511,35 @@ export const positionableApi = `    /** Horizontal position in the world. */
     set position(pos: Vector2Like)
 
     /**
+     * Whether this object stays in place on the screen as the camera moves, like a UI element.
+     * Moving a pinned object (by setting its position, screenSpace position, etc.) pins it
+     * at its new spot. Setting this is the same as calling pin() or unpin().
+     */
+    pinned: boolean
+
+    /**
+     * Keep this object in place and the same size on the screen, wherever and however big it
+     * is right now, as the camera moves and zooms. Good for something that only needs to
+     * stick to the screen temporarily. For UI that always stays on the screen, use a UI
+     * object instead, like \`new UI.Label()\`.
+     *
+     * \`\`\`js
+     * healthBar.goToScreen(0, 200)
+     * // optionally: healthBar.screenSpace.position = [0, 200]
+     * healthBar.pin()
+     * \`\`\`
+     */
+    pin(): void
+
+    /** Stop keeping this object in place on the screen. It stays where it is in the world. */
+    unpin(): void
+
+    /**
      * Used to access and/or modify this object's positioning data in screen-space coordinates.
      * This allows you to position the object and its edges relative to the screen itself.
-     * 
+     *
      * For example, placing a sprite in the center of the screen:
-     * 
+     *
      * \`\`\`js
      * sprite.screenSpace.position = [0, 0]
      * \`\`\`
@@ -526,6 +598,9 @@ declare type SizableProps = {
 
     /** Factor to multiply size by. Setting scale to 2 will double its size; 0.5 will halve it. */
     scale?: number
+
+    /** Keeps this object the same size on the screen as the camera zooms. */
+    pinned?: boolean
 }`
 export const sizableApi = `    /** Horizontal size in pixels. */
     width: number
@@ -534,7 +609,20 @@ export const sizableApi = `    /** Horizontal size in pixels. */
     height: number
 
     /** Factor to multiply size by. Setting scale to 2 will double its size; 0.5 will halve it. */
-    scale: number`
+    scale: number
+
+    /**
+     * Whether this object stays the same size on the screen as the camera zooms, like a UI
+     * element. Resizing a pinned object keeps it pinned at its new size. Setting this is the
+     * same as calling pin() or unpin().
+     */
+    pinned: boolean
+
+    /** Keep this object the same size on the screen, whatever its size is right now, as the camera zooms. */
+    pin(): void
+
+    /** Stop keeping this object the same size on the screen. It keeps its current size in the world. */
+    unpin(): void`
 
 export const rotatablePropsTypeDef = `
 declare type RotatableProps = {
@@ -550,7 +638,7 @@ declare type RotatableProps = {
     /**
      * Rotation offset in degrees. Use this to change the neutral rotation of the object, for
      * example you may want a sprite to point along its up direction when looking at other points:
-     * 
+     *
      * this.rotationOffset = Vector2.UP.rotation
      */
     rotationOffset?: number | Vector2Like
@@ -558,7 +646,7 @@ declare type RotatableProps = {
     /**
      * Rotation offset in radians. Use this to change the neutral rotation of the object, for
      * example you may want a sprite to point along its up direction when looking at other points:
-     * 
+     *
      * this.radiansOffset = Vector2.UP.radians
      */
     radiansOffset?: number | Vector2Like
@@ -576,9 +664,9 @@ export const rotatableApi = `    /** Rotation angle in degrees. */
     /**
      * Rotation offset in degrees. Controls the neutral rotation of the object, for example you may want
      * a sprite to point along its up direction when looking at other points instead of the default right.
-     * 
+     *
      * Set degrees directly with a number: \`this.rotationOffset = 90\`
-     * 
+     *
      * Set based on a Vector2: \`this.rotationOffset = Vector2.UP\`
      */
     get rotationOffset(): number
@@ -587,9 +675,9 @@ export const rotatableApi = `    /** Rotation angle in degrees. */
     /**
      * Rotation offset in radians. Controls the neutral rotation of the object, for example you may want
      * a sprite to point along its up direction when looking at other points instead of the default right.
-     * 
+     *
      * Set radians directly with a number: \`this.radiansOffset = 90\`
-     * 
+     *
      * Set based on a Vector2: \`this.radiansOffset = Vector2.UP\`
      */
     get radiansOffset(): number
@@ -655,7 +743,46 @@ export const viewableApi = `    /** Transparency, decimal value that ranges from
     show(): void
 
     /** Hide this object. */
-    hide(): void`
+    hide(): void
+
+    /** Send this object to layer above the current top layer, placing it in front of all other objects. */
+    sendToFront(): void
+
+    /** Send this object to the layer below the current bottom layer, placing it behind all other objects. */
+    sendToBack(): void
+
+    /**
+     * Send this object to the layer above another object, placing this object in front of \`other\`.
+     * Layer will be rounded up to the nearest integer, e.g. if \`other.layer\` is 2.3, using
+     * \`this.sendToLayerAbove(other)\` will place this object on layer 3.
+     */
+    sendToLayerAbove(other: Viewable): void
+
+    /**
+     * Send this object to the layer below another object, placing this object behind \`other\`.
+     * Layer will be rounded down to the nearest integer, e.g. if \`other.layer\` is 2.7, using
+     * \`this.sendToLayerBelow(other)\` will place this object on layer 2.
+     */
+    sendToLayerBelow(other: Viewable): void
+
+    /**
+     * Send this object to a layer between two other objects. \`back\` is the object that will
+     * show behind this one, \`front\` is the object that will show in front. The layer this object
+     * ends up on is the midpoint between the two layers. e.g. if \`back.layer\` is 0 and \`front.layer\`
+     * is 10, this object will be placed on layer 5.
+     *
+     * If \`back\` and \`front\` are on the same layer, ... TODO
+     *
+     * **NOTE:** The difference between \`back\` and \`front\` only matters when they're both on the same
+     * layer. Otherwise, the layers are detected and assigned for you. i.e. when \`back\` and \`front\` 
+     * are on different layers, both of these lines will do the same thing:
+     *
+     * \`\`\`js
+     * sprite.sendToLayerBetween(rectangle, circle)
+     * sprite.sendToLayerBetween(circle, rectangle)
+     * \`\`\`
+     */
+    sendToLayerBetween(back: Viewable, front: Viewable): void`
 
 export const interactablePropsTypeDef = `
 declare type InteractableProps = {
@@ -777,6 +904,9 @@ export const interactableApi = `    /** The cursor shown when the mouse is over 
     /** Whether this object can be dragged with the mouse. */
     draggable: boolean
 
+    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    readonly mouseOver: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void`
 
@@ -792,12 +922,12 @@ export const destructibleApi = `    readonly isDestroyed: boolean
      * Remove this object from the game. Does not automatically destroy any variables
      * it might be assigned to or remove it from any arrays it might belong to. You'll
      * have to do that yourself.
-     * 
+     *
      * If you need to destroy a variable, set it to null. e.g.
      * let variable = new Sprite()
      * // later, when ready to destroy:
      * variable = null
-     * 
+     *
      * [See the docs page on removing an object from an array.]()
      */
     destroy(): void`
@@ -855,6 +985,86 @@ export const outlinableApi = `    /** Whether this object has an outline. */
      */
     setOutline(color?: string, width?: number, alpha?: number): void`
 
+export const screenSpacedApi = `    /** Horizontal position on the screen, in pixels from its center. The camera doesn't affect it. */
+    x: number
+
+    /** Vertical position on the screen, in pixels from its center. The camera doesn't affect it. */
+    y: number
+
+    /** Position on the screen, in pixels from its center. The camera doesn't affect it. */
+    get position(): Vector2
+    set position(position: Vector2Like)
+
+    /**
+     * Always true. UI object always follow the camera and ignore zoom, so pinning does nothing.
+     * To have something move with the world, use a world object like Sprite instead of UI.Sprite.
+     */
+    pinned: boolean
+
+    /**
+     * Does nothing. UI objects already follow the camera and ignore zoom. To have something
+     * move with the world, use a world object like Sprite instead of UI.Sprite
+     */
+    pin(): void
+
+    /**
+     * Does nothing. UI objects already follow the camera and ignore zoom. To have something
+     * move with the world, use a world object like Sprite instead of UI.Sprite
+     */
+    unpin(): void
+
+    /**
+     * This object's positioning data relative to the screen. A UI object's own position is
+     * already relative to the screen, so these are the same as its x, y, edges and corners;
+     * they're here so code that works with any object can use screenSpace on this one too.
+     */
+    readonly screenSpace: AlignableScreenSpace
+
+    /**
+     * Used to access and/or modify this object's positioning data in world coordinates: the
+     * spot in the world it's over, given where the camera is and how far it's zoomed.
+     *
+     * For example, finding the point in the world under a crosshair:
+     *
+     * \`\`\`js
+     * const target = crosshair.worldSpace.position
+     * \`\`\`
+     */
+    readonly worldSpace: AlignableWorldSpace
+
+    /**
+     * Set position on the screen.
+     * @param x New horizontal position, in pixels from the center of the screen.
+     * @param y New vertical position, in pixels from the center of the screen.
+     */
+    goTo(x: number, y: number): void
+
+    /**
+     * Set position on the screen.
+     * @param other New position on the screen. If it's a world object, this goes to where
+     * that object appears on the screen.
+     * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
+     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     */
+    goTo(other: Vector2Like, anchor?: AnchorPoint): void
+
+    /**
+     * Same as goTo: a UI object's position is already relative to the screen.
+     * @param x New horizontal position, in pixels from the center of the screen.
+     * @param y New vertical position, in pixels from the center of the screen.
+     */
+    goToScreen(x: number, y: number): void
+
+    /**
+     * Same as goTo: a UI object's position is already relative to the screen.
+     * @param other New position on the screen.
+     * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
+     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     */
+    goToScreen(other: Vector2Like, anchor?: AnchorPoint): void`
+
 export const spriteDoc = `/** An image-based game object. */
 `
 export const spritePropsFields = `    /**
@@ -870,7 +1080,7 @@ export const spritePropsFields = `    /**
     height?: number
 
     /**
-     * The sprite's image: the name of an image file in your project, like 'player.png', or a URL.
+     * The sprite's image: the name of an image file in your project, like 'player.png', a name you gave one with load(), or a URL.
      * @default \`undefined\`
      */
     src?: ImageSource
@@ -931,12 +1141,12 @@ export const spriteMembers = `    /** How long this object has existed, in secon
      * Remove this object from the game. Does not automatically destroy any variables
      * it might be assigned to or remove it from any arrays it might belong to. You'll
      * have to do that yourself.
-     * 
+     *
      * If you need to destroy a variable, set it to null. e.g.
      * let variable = new Sprite()
      * // later, when ready to destroy:
      * variable = null
-     * 
+     *
      * [See the docs page on removing an object from an array.]()
      */
     destroy(): void
@@ -950,6 +1160,29 @@ export const spriteMembers = `    /** How long this object has existed, in secon
     /** Position in the world. */
     get position(): Vector2
     set position(pos: Vector2Like)
+
+    /**
+     * Whether this object stays in place and the same size on the screen as the camera moves
+     * and zooms, like a UI element. Moving or resizing a pinned object pins it at its new
+     * position and size. Setting this is the same as calling pin() or unpin().
+     */
+    pinned: boolean
+
+    /**
+     * Keep this object in place and the same size on the screen, wherever and however big it
+     * is right now, as the camera moves and zooms. Good for something that only needs to
+     * stick to the screen temporarily. For UI that always stays on the screen, use a UI
+     * object instead, like \`new UI.Label()\`.
+     *
+     * \`\`\`js
+     * marker.goToScreen(Screen.topLeft, 'topLeft')
+     * marker.pin()
+     * \`\`\`
+     */
+    pin(): void
+
+    /** Stop keeping this object in place on the screen. It stays where it is, at its current size, in the world. */
+    unpin(): void
 
     /**
      * Used to access and/or modify this object's positioning data in screen-space coordinates.
@@ -988,7 +1221,7 @@ export const spriteMembers = `    /** How long this object has existed, in secon
      * @param other New world position.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position.
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
      */
     goTo(other: Vector2Like, anchor?: AnchorPoint): void
 
@@ -1004,7 +1237,7 @@ export const spriteMembers = `    /** How long this object has existed, in secon
      * @param other New position relative to the screen.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position.
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
      */
     goToScreen(other: Vector2Like, anchor?: AnchorPoint): void
 
@@ -1039,9 +1272,9 @@ export const spriteMembers = `    /** How long this object has existed, in secon
     /**
      * Rotation offset in degrees. Controls the neutral rotation of the object, for example you may want
      * a sprite to point along its up direction when looking at other points instead of the default right.
-     * 
+     *
      * Set degrees directly with a number: \`this.rotationOffset = 90\`
-     * 
+     *
      * Set based on a Vector2: \`this.rotationOffset = Vector2.UP\`
      */
     get rotationOffset(): number
@@ -1050,9 +1283,9 @@ export const spriteMembers = `    /** How long this object has existed, in secon
     /**
      * Rotation offset in radians. Controls the neutral rotation of the object, for example you may want
      * a sprite to point along its up direction when looking at other points instead of the default right.
-     * 
+     *
      * Set radians directly with a number: \`this.radiansOffset = 90\`
-     * 
+     *
      * Set based on a Vector2: \`this.radiansOffset = Vector2.UP\`
      */
     get radiansOffset(): number
@@ -1075,16 +1308,28 @@ export const spriteMembers = `    /** How long this object has existed, in secon
      */
     rotate(amount: number, anchor: AnchorPoint): void
 
-    /** X coordinate at the left edge of this object. */
+    /**
+     * X coordinate at the left edge of this object (its leftmost point, if rotated).
+     * Setting it resizes the object, keeping the right edge in place.
+     */
     left: number
 
-    /** X coordinate at the right edge of this object. */
+    /**
+     * X coordinate at the right edge of this object (its rightmost point, if rotated).
+     * Setting it resizes the object, keeping the left edge in place.
+     */
     right: number
 
-    /** Y coordinate at the top edge of this object. */
+    /**
+     * Y coordinate at the top edge of this object (its highest point, if rotated).
+     * Setting it resizes the object, keeping the bottom edge in place.
+     */
     top: number
 
-    /** Y coordinate at the bottom edge of this object. */
+    /**
+     * Y coordinate at the bottom edge of this object (its lowest point, if rotated).
+     * Setting it resizes the object, keeping the top edge in place.
+     */
     bottom: number
 
     /** Position at the top left corner of this object. */
@@ -1199,6 +1444,9 @@ export const spriteMembers = `    /** How long this object has existed, in secon
     /** Whether this object can be dragged with the mouse. */
     draggable: boolean
 
+    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    readonly mouseOver: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
 
@@ -1217,8 +1465,47 @@ export const spriteMembers = `    /** How long this object has existed, in secon
     /** Hide this object. */
     hide(): void
 
+    /** Send this object to layer above the current top layer, placing it in front of all other objects. */
+    sendToFront(): void
+
+    /** Send this object to the layer below the current bottom layer, placing it behind all other objects. */
+    sendToBack(): void
+
     /**
-     * The sprite's image: the name of an image file in your project, like 'player.png', or a URL.
+     * Send this object to the layer above another object, placing this object in front of \`other\`.
+     * Layer will be rounded up to the nearest integer, e.g. if \`other.layer\` is 2.3, using
+     * \`this.sendToLayerAbove(other)\` will place this object on layer 3.
+     */
+    sendToLayerAbove(other: Viewable): void
+
+    /**
+     * Send this object to the layer below another object, placing this object behind \`other\`.
+     * Layer will be rounded down to the nearest integer, e.g. if \`other.layer\` is 2.7, using
+     * \`this.sendToLayerBelow(other)\` will place this object on layer 2.
+     */
+    sendToLayerBelow(other: Viewable): void
+
+    /**
+     * Send this object to a layer between two other objects. \`back\` is the object that will
+     * show behind this one, \`front\` is the object that will show in front. The layer this object
+     * ends up on is the midpoint between the two layers. e.g. if \`back.layer\` is 0 and \`front.layer\`
+     * is 10, this object will be placed on layer 5.
+     *
+     * If \`back\` and \`front\` are on the same layer, ... TODO
+     *
+     * **NOTE:** The difference between \`back\` and \`front\` only matters when they're both on the same
+     * layer. Otherwise, the layers are detected and assigned for you. i.e. when \`back\` and \`front\` 
+     * are on different layers, both of these lines will do the same thing:
+     *
+     * \`\`\`js
+     * sprite.sendToLayerBetween(rectangle, circle)
+     * sprite.sendToLayerBetween(circle, rectangle)
+     * \`\`\`
+     */
+    sendToLayerBetween(back: Viewable, front: Viewable): void
+
+    /**
+     * The sprite's image: the name of an image file in your project, like 'player.png', a name you gave one with load(), or a URL.
      * @default \`undefined\`
      */
     get src(): string | undefined
@@ -1232,7 +1519,7 @@ export const spriteMembers = `    /** How long this object has existed, in secon
 
     /**
      * Tint mode applied when drawing a tint on the sprite's texture.
-     * 
+     *
      * | Mode | Effect |
      * | ---- | ------ |
      * | add | Tint color is added to texture color. |
@@ -1286,13 +1573,13 @@ export const spriteMembers = `    /** How long this object has existed, in secon
      * Set the sprite's tint. If one argument is provided, the entire sprite is tinted
      * that color. If multiple are provided, they apply tints in order: top left, top right,
      * bottom left, bottom right. Any undefined values apply white. For example:
-     * 
+     *
      * \`setTint(Colors.Red)\` tints the whole sprite red
-     * 
+     *
      * \`setTint(Colors.Cyan, Colors.Magenta, Colors.Yello, Colors.Black)\` tints the
      * top left corner cyan, the top right magenta, the bottom left yellow, and
      * the bottom right black.
-     * 
+     *
      * \`setTint(Colors.Green, undefined, Colors.Blue)\` tints the top left corner green,
      * the top right white, the bottom left blue, and the bottom right white.
      */
@@ -1309,7 +1596,7 @@ export const spriteMembers = `    /** How long this object has existed, in secon
 
     /**
      * Blend mode applied when drawing this sprite.
-     * 
+     *
      * | Mode | Effect |
      * | ---- | ------ |
      * | add | Where both shapes overlap the color is determined by adding color values. |
@@ -1339,12 +1626,12 @@ export const rectangleMembers = `    /** How long this object has existed, in se
      * Remove this object from the game. Does not automatically destroy any variables
      * it might be assigned to or remove it from any arrays it might belong to. You'll
      * have to do that yourself.
-     * 
+     *
      * If you need to destroy a variable, set it to null. e.g.
      * let variable = new Sprite()
      * // later, when ready to destroy:
      * variable = null
-     * 
+     *
      * [See the docs page on removing an object from an array.]()
      */
     destroy(): void
@@ -1358,6 +1645,29 @@ export const rectangleMembers = `    /** How long this object has existed, in se
     /** Position in the world. */
     get position(): Vector2
     set position(pos: Vector2Like)
+
+    /**
+     * Whether this object stays in place and the same size on the screen as the camera moves
+     * and zooms, like a UI element. Moving or resizing a pinned object pins it at its new
+     * position and size. Setting this is the same as calling pin() or unpin().
+     */
+    pinned: boolean
+
+    /**
+     * Keep this object in place and the same size on the screen, wherever and however big it
+     * is right now, as the camera moves and zooms. Good for something that only needs to
+     * stick to the screen temporarily. For UI that always stays on the screen, use a UI
+     * object instead, like \`new UI.Label()\`.
+     *
+     * \`\`\`js
+     * marker.goToScreen(Screen.topLeft, 'topLeft')
+     * marker.pin()
+     * \`\`\`
+     */
+    pin(): void
+
+    /** Stop keeping this object in place on the screen. It stays where it is, at its current size, in the world. */
+    unpin(): void
 
     /**
      * Used to access and/or modify this object's positioning data in screen-space coordinates.
@@ -1396,7 +1706,7 @@ export const rectangleMembers = `    /** How long this object has existed, in se
      * @param other New world position.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position.
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
      */
     goTo(other: Vector2Like, anchor?: AnchorPoint): void
 
@@ -1412,7 +1722,7 @@ export const rectangleMembers = `    /** How long this object has existed, in se
      * @param other New position relative to the screen.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position.
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
      */
     goToScreen(other: Vector2Like, anchor?: AnchorPoint): void
 
@@ -1441,9 +1751,9 @@ export const rectangleMembers = `    /** How long this object has existed, in se
     /**
      * Rotation offset in degrees. Controls the neutral rotation of the object, for example you may want
      * a sprite to point along its up direction when looking at other points instead of the default right.
-     * 
+     *
      * Set degrees directly with a number: \`this.rotationOffset = 90\`
-     * 
+     *
      * Set based on a Vector2: \`this.rotationOffset = Vector2.UP\`
      */
     get rotationOffset(): number
@@ -1452,9 +1762,9 @@ export const rectangleMembers = `    /** How long this object has existed, in se
     /**
      * Rotation offset in radians. Controls the neutral rotation of the object, for example you may want
      * a sprite to point along its up direction when looking at other points instead of the default right.
-     * 
+     *
      * Set radians directly with a number: \`this.radiansOffset = 90\`
-     * 
+     *
      * Set based on a Vector2: \`this.radiansOffset = Vector2.UP\`
      */
     get radiansOffset(): number
@@ -1477,16 +1787,28 @@ export const rectangleMembers = `    /** How long this object has existed, in se
      */
     rotate(amount: number, anchor: AnchorPoint): void
 
-    /** X coordinate at the left edge of this object. */
+    /**
+     * X coordinate at the left edge of this object (its leftmost point, if rotated).
+     * Setting it resizes the object, keeping the right edge in place.
+     */
     left: number
 
-    /** X coordinate at the right edge of this object. */
+    /**
+     * X coordinate at the right edge of this object (its rightmost point, if rotated).
+     * Setting it resizes the object, keeping the left edge in place.
+     */
     right: number
 
-    /** Y coordinate at the top edge of this object. */
+    /**
+     * Y coordinate at the top edge of this object (its highest point, if rotated).
+     * Setting it resizes the object, keeping the bottom edge in place.
+     */
     top: number
 
-    /** Y coordinate at the bottom edge of this object. */
+    /**
+     * Y coordinate at the bottom edge of this object (its lowest point, if rotated).
+     * Setting it resizes the object, keeping the top edge in place.
+     */
     bottom: number
 
     /** Position at the top left corner of this object. */
@@ -1601,6 +1923,9 @@ export const rectangleMembers = `    /** How long this object has existed, in se
     /** Whether this object can be dragged with the mouse. */
     draggable: boolean
 
+    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    readonly mouseOver: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
 
@@ -1618,6 +1943,45 @@ export const rectangleMembers = `    /** How long this object has existed, in se
 
     /** Hide this object. */
     hide(): void
+
+    /** Send this object to layer above the current top layer, placing it in front of all other objects. */
+    sendToFront(): void
+
+    /** Send this object to the layer below the current bottom layer, placing it behind all other objects. */
+    sendToBack(): void
+
+    /**
+     * Send this object to the layer above another object, placing this object in front of \`other\`.
+     * Layer will be rounded up to the nearest integer, e.g. if \`other.layer\` is 2.3, using
+     * \`this.sendToLayerAbove(other)\` will place this object on layer 3.
+     */
+    sendToLayerAbove(other: Viewable): void
+
+    /**
+     * Send this object to the layer below another object, placing this object behind \`other\`.
+     * Layer will be rounded down to the nearest integer, e.g. if \`other.layer\` is 2.7, using
+     * \`this.sendToLayerBelow(other)\` will place this object on layer 2.
+     */
+    sendToLayerBelow(other: Viewable): void
+
+    /**
+     * Send this object to a layer between two other objects. \`back\` is the object that will
+     * show behind this one, \`front\` is the object that will show in front. The layer this object
+     * ends up on is the midpoint between the two layers. e.g. if \`back.layer\` is 0 and \`front.layer\`
+     * is 10, this object will be placed on layer 5.
+     *
+     * If \`back\` and \`front\` are on the same layer, ... TODO
+     *
+     * **NOTE:** The difference between \`back\` and \`front\` only matters when they're both on the same
+     * layer. Otherwise, the layers are detected and assigned for you. i.e. when \`back\` and \`front\` 
+     * are on different layers, both of these lines will do the same thing:
+     *
+     * \`\`\`js
+     * sprite.sendToLayerBetween(rectangle, circle)
+     * sprite.sendToLayerBetween(circle, rectangle)
+     * \`\`\`
+     */
+    sendToLayerBetween(back: Viewable, front: Viewable): void
 
     /** Whether this object has an outline. */
     readonly hasOutline: boolean
@@ -1676,12 +2040,12 @@ export const circleMembers = `    /** How long this object has existed, in secon
      * Remove this object from the game. Does not automatically destroy any variables
      * it might be assigned to or remove it from any arrays it might belong to. You'll
      * have to do that yourself.
-     * 
+     *
      * If you need to destroy a variable, set it to null. e.g.
      * let variable = new Sprite()
      * // later, when ready to destroy:
      * variable = null
-     * 
+     *
      * [See the docs page on removing an object from an array.]()
      */
     destroy(): void
@@ -1695,6 +2059,29 @@ export const circleMembers = `    /** How long this object has existed, in secon
     /** Position in the world. */
     get position(): Vector2
     set position(pos: Vector2Like)
+
+    /**
+     * Whether this object stays in place and the same size on the screen as the camera moves
+     * and zooms, like a UI element. Moving or resizing a pinned object pins it at its new
+     * position and size. Setting this is the same as calling pin() or unpin().
+     */
+    pinned: boolean
+
+    /**
+     * Keep this object in place and the same size on the screen, wherever and however big it
+     * is right now, as the camera moves and zooms. Good for something that only needs to
+     * stick to the screen temporarily. For UI that always stays on the screen, use a UI
+     * object instead, like \`new UI.Label()\`.
+     *
+     * \`\`\`js
+     * marker.goToScreen(Screen.topLeft, 'topLeft')
+     * marker.pin()
+     * \`\`\`
+     */
+    pin(): void
+
+    /** Stop keeping this object in place on the screen. It stays where it is, at its current size, in the world. */
+    unpin(): void
 
     /**
      * Used to access and/or modify this object's positioning data in screen-space coordinates.
@@ -1733,7 +2120,7 @@ export const circleMembers = `    /** How long this object has existed, in secon
      * @param other New world position.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position.
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
      */
     goTo(other: Vector2Like, anchor?: AnchorPoint): void
 
@@ -1749,7 +2136,7 @@ export const circleMembers = `    /** How long this object has existed, in secon
      * @param other New position relative to the screen.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position.
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
      */
     goToScreen(other: Vector2Like, anchor?: AnchorPoint): void
 
@@ -1784,9 +2171,9 @@ export const circleMembers = `    /** How long this object has existed, in secon
     /**
      * Rotation offset in degrees. Controls the neutral rotation of the object, for example you may want
      * a sprite to point along its up direction when looking at other points instead of the default right.
-     * 
+     *
      * Set degrees directly with a number: \`this.rotationOffset = 90\`
-     * 
+     *
      * Set based on a Vector2: \`this.rotationOffset = Vector2.UP\`
      */
     get rotationOffset(): number
@@ -1795,9 +2182,9 @@ export const circleMembers = `    /** How long this object has existed, in secon
     /**
      * Rotation offset in radians. Controls the neutral rotation of the object, for example you may want
      * a sprite to point along its up direction when looking at other points instead of the default right.
-     * 
+     *
      * Set radians directly with a number: \`this.radiansOffset = 90\`
-     * 
+     *
      * Set based on a Vector2: \`this.radiansOffset = Vector2.UP\`
      */
     get radiansOffset(): number
@@ -1820,16 +2207,28 @@ export const circleMembers = `    /** How long this object has existed, in secon
      */
     rotate(amount: number, anchor: AnchorPoint): void
 
-    /** X coordinate at the left edge of this object. */
+    /**
+     * X coordinate at the left edge of this object (its leftmost point, if rotated).
+     * Setting it resizes the object, keeping the right edge in place.
+     */
     left: number
 
-    /** X coordinate at the right edge of this object. */
+    /**
+     * X coordinate at the right edge of this object (its rightmost point, if rotated).
+     * Setting it resizes the object, keeping the left edge in place.
+     */
     right: number
 
-    /** Y coordinate at the top edge of this object. */
+    /**
+     * Y coordinate at the top edge of this object (its highest point, if rotated).
+     * Setting it resizes the object, keeping the bottom edge in place.
+     */
     top: number
 
-    /** Y coordinate at the bottom edge of this object. */
+    /**
+     * Y coordinate at the bottom edge of this object (its lowest point, if rotated).
+     * Setting it resizes the object, keeping the top edge in place.
+     */
     bottom: number
 
     /** Position at the top left corner of this object. */
@@ -1944,6 +2343,9 @@ export const circleMembers = `    /** How long this object has existed, in secon
     /** Whether this object can be dragged with the mouse. */
     draggable: boolean
 
+    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    readonly mouseOver: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
 
@@ -1961,6 +2363,45 @@ export const circleMembers = `    /** How long this object has existed, in secon
 
     /** Hide this object. */
     hide(): void
+
+    /** Send this object to layer above the current top layer, placing it in front of all other objects. */
+    sendToFront(): void
+
+    /** Send this object to the layer below the current bottom layer, placing it behind all other objects. */
+    sendToBack(): void
+
+    /**
+     * Send this object to the layer above another object, placing this object in front of \`other\`.
+     * Layer will be rounded up to the nearest integer, e.g. if \`other.layer\` is 2.3, using
+     * \`this.sendToLayerAbove(other)\` will place this object on layer 3.
+     */
+    sendToLayerAbove(other: Viewable): void
+
+    /**
+     * Send this object to the layer below another object, placing this object behind \`other\`.
+     * Layer will be rounded down to the nearest integer, e.g. if \`other.layer\` is 2.7, using
+     * \`this.sendToLayerBelow(other)\` will place this object on layer 2.
+     */
+    sendToLayerBelow(other: Viewable): void
+
+    /**
+     * Send this object to a layer between two other objects. \`back\` is the object that will
+     * show behind this one, \`front\` is the object that will show in front. The layer this object
+     * ends up on is the midpoint between the two layers. e.g. if \`back.layer\` is 0 and \`front.layer\`
+     * is 10, this object will be placed on layer 5.
+     *
+     * If \`back\` and \`front\` are on the same layer, ... TODO
+     *
+     * **NOTE:** The difference between \`back\` and \`front\` only matters when they're both on the same
+     * layer. Otherwise, the layers are detected and assigned for you. i.e. when \`back\` and \`front\` 
+     * are on different layers, both of these lines will do the same thing:
+     *
+     * \`\`\`js
+     * sprite.sendToLayerBetween(rectangle, circle)
+     * sprite.sendToLayerBetween(circle, rectangle)
+     * \`\`\`
+     */
+    sendToLayerBetween(back: Viewable, front: Viewable): void
 
     /** Whether this object has an outline. */
     readonly hasOutline: boolean
@@ -2001,8 +2442,8 @@ export const circleMembers = `    /** How long this object has existed, in secon
 export const circlePropsOmitted = ``
 
 export const labelDoc = ``
-export const labelPropsFields = `    /** Text content of the label. */
-    text?: string | string[]
+export const labelPropsFields = `    /** Text content of the label. An array puts each item on its own line. */
+    text?: TextValue | TextValue[]
 
     /** Font size. */
     size?: number
@@ -2011,7 +2452,21 @@ export const labelPropsFields = `    /** Text content of the label. */
     font?: string
 
     /** Fill color. */
-    color?: string`
+    color?: string
+
+    /**
+     * Which side of the label stays in place when its text, size, or font changes:
+     * 'left', 'center', or 'right'. Lines of multi-line text line up on that side too.
+     * @default \`'center'\`
+     */
+    alignH?: 'left' | 'center' | 'right'
+
+    /**
+     * Which edge of the label stays in place when its text, size, or font changes:
+     * 'top', 'center', or 'bottom'.
+     * @default \`'center'\`
+     */
+    alignV?: 'top' | 'center' | 'bottom'`
 export const labelMembers = `    /** How long this object has existed, in seconds (not including paused time). */
     readonly age: number
 
@@ -2024,12 +2479,12 @@ export const labelMembers = `    /** How long this object has existed, in second
      * Remove this object from the game. Does not automatically destroy any variables
      * it might be assigned to or remove it from any arrays it might belong to. You'll
      * have to do that yourself.
-     * 
+     *
      * If you need to destroy a variable, set it to null. e.g.
      * let variable = new Sprite()
      * // later, when ready to destroy:
      * variable = null
-     * 
+     *
      * [See the docs page on removing an object from an array.]()
      */
     destroy(): void
@@ -2043,6 +2498,29 @@ export const labelMembers = `    /** How long this object has existed, in second
     /** Position in the world. */
     get position(): Vector2
     set position(pos: Vector2Like)
+
+    /**
+     * Whether this object stays in place and the same size on the screen as the camera moves
+     * and zooms, like a UI element. Moving or resizing a pinned object pins it at its new
+     * position and size. Setting this is the same as calling pin() or unpin().
+     */
+    pinned: boolean
+
+    /**
+     * Keep this object in place and the same size on the screen, wherever and however big it
+     * is right now, as the camera moves and zooms. Good for something that only needs to
+     * stick to the screen temporarily. For UI that always stays on the screen, use a UI
+     * object instead, like \`new UI.Label()\`.
+     *
+     * \`\`\`js
+     * marker.goToScreen(Screen.topLeft, 'topLeft')
+     * marker.pin()
+     * \`\`\`
+     */
+    pin(): void
+
+    /** Stop keeping this object in place on the screen. It stays where it is, at its current size, in the world. */
+    unpin(): void
 
     /**
      * Used to access and/or modify this object's positioning data in screen-space coordinates.
@@ -2081,7 +2559,7 @@ export const labelMembers = `    /** How long this object has existed, in second
      * @param other New world position.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position.
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
      */
     goTo(other: Vector2Like, anchor?: AnchorPoint): void
 
@@ -2097,7 +2575,7 @@ export const labelMembers = `    /** How long this object has existed, in second
      * @param other New position relative to the screen.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position.
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
      */
     goToScreen(other: Vector2Like, anchor?: AnchorPoint): void
 
@@ -2126,9 +2604,9 @@ export const labelMembers = `    /** How long this object has existed, in second
     /**
      * Rotation offset in degrees. Controls the neutral rotation of the object, for example you may want
      * a sprite to point along its up direction when looking at other points instead of the default right.
-     * 
+     *
      * Set degrees directly with a number: \`this.rotationOffset = 90\`
-     * 
+     *
      * Set based on a Vector2: \`this.rotationOffset = Vector2.UP\`
      */
     get rotationOffset(): number
@@ -2137,9 +2615,9 @@ export const labelMembers = `    /** How long this object has existed, in second
     /**
      * Rotation offset in radians. Controls the neutral rotation of the object, for example you may want
      * a sprite to point along its up direction when looking at other points instead of the default right.
-     * 
+     *
      * Set radians directly with a number: \`this.radiansOffset = 90\`
-     * 
+     *
      * Set based on a Vector2: \`this.radiansOffset = Vector2.UP\`
      */
     get radiansOffset(): number
@@ -2162,16 +2640,28 @@ export const labelMembers = `    /** How long this object has existed, in second
      */
     rotate(amount: number, anchor: AnchorPoint): void
 
-    /** X coordinate at the left edge of this object. */
+    /**
+     * X coordinate at the left edge of this object (its leftmost point, if rotated).
+     * Setting it resizes the object, keeping the right edge in place.
+     */
     left: number
 
-    /** X coordinate at the right edge of this object. */
+    /**
+     * X coordinate at the right edge of this object (its rightmost point, if rotated).
+     * Setting it resizes the object, keeping the left edge in place.
+     */
     right: number
 
-    /** Y coordinate at the top edge of this object. */
+    /**
+     * Y coordinate at the top edge of this object (its highest point, if rotated).
+     * Setting it resizes the object, keeping the bottom edge in place.
+     */
     top: number
 
-    /** Y coordinate at the bottom edge of this object. */
+    /**
+     * Y coordinate at the bottom edge of this object (its lowest point, if rotated).
+     * Setting it resizes the object, keeping the top edge in place.
+     */
     bottom: number
 
     /** Position at the top left corner of this object. */
@@ -2286,6 +2776,9 @@ export const labelMembers = `    /** How long this object has existed, in second
     /** Whether this object can be dragged with the mouse. */
     draggable: boolean
 
+    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    readonly mouseOver: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
 
@@ -2304,9 +2797,48 @@ export const labelMembers = `    /** How long this object has existed, in second
     /** Hide this object. */
     hide(): void
 
-    /** Text content of the label. */
+    /** Send this object to layer above the current top layer, placing it in front of all other objects. */
+    sendToFront(): void
+
+    /** Send this object to the layer below the current bottom layer, placing it behind all other objects. */
+    sendToBack(): void
+
+    /**
+     * Send this object to the layer above another object, placing this object in front of \`other\`.
+     * Layer will be rounded up to the nearest integer, e.g. if \`other.layer\` is 2.3, using
+     * \`this.sendToLayerAbove(other)\` will place this object on layer 3.
+     */
+    sendToLayerAbove(other: Viewable): void
+
+    /**
+     * Send this object to the layer below another object, placing this object behind \`other\`.
+     * Layer will be rounded down to the nearest integer, e.g. if \`other.layer\` is 2.7, using
+     * \`this.sendToLayerBelow(other)\` will place this object on layer 2.
+     */
+    sendToLayerBelow(other: Viewable): void
+
+    /**
+     * Send this object to a layer between two other objects. \`back\` is the object that will
+     * show behind this one, \`front\` is the object that will show in front. The layer this object
+     * ends up on is the midpoint between the two layers. e.g. if \`back.layer\` is 0 and \`front.layer\`
+     * is 10, this object will be placed on layer 5.
+     *
+     * If \`back\` and \`front\` are on the same layer, ... TODO
+     *
+     * **NOTE:** The difference between \`back\` and \`front\` only matters when they're both on the same
+     * layer. Otherwise, the layers are detected and assigned for you. i.e. when \`back\` and \`front\` 
+     * are on different layers, both of these lines will do the same thing:
+     *
+     * \`\`\`js
+     * sprite.sendToLayerBetween(rectangle, circle)
+     * sprite.sendToLayerBetween(circle, rectangle)
+     * \`\`\`
+     */
+    sendToLayerBetween(back: Viewable, front: Viewable): void
+
+    /** Text content of the label. An array puts each item on its own line. */
     get text(): string
-    set text(text: string | string[])
+    set text(text: TextValue | TextValue[])
 
     /** Font size. */
     size: number
@@ -2315,15 +2847,53 @@ export const labelMembers = `    /** How long this object has existed, in second
     font: string
 
     /** Fill color. */
-    color: string`
+    color: string
+
+    /**
+     * Which side of the label stays in place when its text, size, or font changes:
+     * 'left', 'center', or 'right'. Lines of multi-line text line up on that side too.
+     *
+     * This doesn't move the label; place it by the same side to start with, e.g.
+     *
+     * \`\`\`js
+     * score.alignH = 'left'
+     * score.left = Screen.left + 20
+     * \`\`\`
+     * @default \`'center'\`
+     */
+    alignH: 'left' | 'center' | 'right'
+
+    /**
+     * Which edge of the label stays in place when its text, size, or font changes:
+     * 'top', 'center', or 'bottom'.
+     *
+     * This doesn't move the label; place it by the same edge to start with, e.g.
+     *
+     * \`\`\`js
+     * log.alignV = 'top'
+     * log.top = Screen.top - 20
+     * \`\`\`
+     * @default \`'center'\`
+     */
+    alignV: 'top' | 'center' | 'bottom'
+
+    /**
+     * Automatically updates the text each frame. \`func\` runs once per frame, and the label
+     * shows whatever it returns. Directly setting \`text\` stops it, e.g. using \`label.text = 'example'\`
+     *
+     * \`\`\`js
+     * const score = new Label().bindText(() => 'Score: ' + points)
+     * \`\`\`
+     */
+    bindText(func: () => TextValue | TextValue[]): this`
 export const labelPropsOmitted = ``
 
 export const lineDoc = ``
 export const linePropsFields = `    /** Position of end point A. */
-    pointA?: Returnable<Vector2Like>
+    pointA?: Vector2Like
 
     /** Position of end point B. */
-    pointB?: Returnable<Vector2Like>
+    pointB?: Vector2Like
 
     /** The color of the line. */
     color?: string
@@ -2342,12 +2912,12 @@ export const lineMembers = `    /** How long this object has existed, in seconds
      * Remove this object from the game. Does not automatically destroy any variables
      * it might be assigned to or remove it from any arrays it might belong to. You'll
      * have to do that yourself.
-     * 
+     *
      * If you need to destroy a variable, set it to null. e.g.
      * let variable = new Sprite()
      * // later, when ready to destroy:
      * variable = null
-     * 
+     *
      * [See the docs page on removing an object from an array.]()
      */
     destroy(): void
@@ -2367,6 +2937,45 @@ export const lineMembers = `    /** How long this object has existed, in seconds
     /** Hide this object. */
     hide(): void
 
+    /** Send this object to layer above the current top layer, placing it in front of all other objects. */
+    sendToFront(): void
+
+    /** Send this object to the layer below the current bottom layer, placing it behind all other objects. */
+    sendToBack(): void
+
+    /**
+     * Send this object to the layer above another object, placing this object in front of \`other\`.
+     * Layer will be rounded up to the nearest integer, e.g. if \`other.layer\` is 2.3, using
+     * \`this.sendToLayerAbove(other)\` will place this object on layer 3.
+     */
+    sendToLayerAbove(other: Viewable): void
+
+    /**
+     * Send this object to the layer below another object, placing this object behind \`other\`.
+     * Layer will be rounded down to the nearest integer, e.g. if \`other.layer\` is 2.7, using
+     * \`this.sendToLayerBelow(other)\` will place this object on layer 2.
+     */
+    sendToLayerBelow(other: Viewable): void
+
+    /**
+     * Send this object to a layer between two other objects. \`back\` is the object that will
+     * show behind this one, \`front\` is the object that will show in front. The layer this object
+     * ends up on is the midpoint between the two layers. e.g. if \`back.layer\` is 0 and \`front.layer\`
+     * is 10, this object will be placed on layer 5.
+     *
+     * If \`back\` and \`front\` are on the same layer, ... TODO
+     *
+     * **NOTE:** The difference between \`back\` and \`front\` only matters when they're both on the same
+     * layer. Otherwise, the layers are detected and assigned for you. i.e. when \`back\` and \`front\` 
+     * are on different layers, both of these lines will do the same thing:
+     *
+     * \`\`\`js
+     * sprite.sendToLayerBetween(rectangle, circle)
+     * sprite.sendToLayerBetween(circle, rectangle)
+     * \`\`\`
+     */
+    sendToLayerBetween(back: Viewable, front: Viewable): void
+
     /** Rotation angle in degrees. */
     rotation: number
 
@@ -2380,9 +2989,9 @@ export const lineMembers = `    /** How long this object has existed, in seconds
     /**
      * Rotation offset in degrees. Controls the neutral rotation of the object, for example you may want
      * a sprite to point along its up direction when looking at other points instead of the default right.
-     * 
+     *
      * Set degrees directly with a number: \`this.rotationOffset = 90\`
-     * 
+     *
      * Set based on a Vector2: \`this.rotationOffset = Vector2.UP\`
      */
     get rotationOffset(): number
@@ -2391,9 +3000,9 @@ export const lineMembers = `    /** How long this object has existed, in seconds
     /**
      * Rotation offset in radians. Controls the neutral rotation of the object, for example you may want
      * a sprite to point along its up direction when looking at other points instead of the default right.
-     * 
+     *
      * Set radians directly with a number: \`this.radiansOffset = 90\`
-     * 
+     *
      * Set based on a Vector2: \`this.radiansOffset = Vector2.UP\`
      */
     get radiansOffset(): number
@@ -2416,13 +3025,35 @@ export const lineMembers = `    /** How long this object has existed, in seconds
      */
     rotate(amount: number, anchor: AnchorPoint): void
 
-    /** Position of end point A. */
+    /** Position of end point A. Directly setting it stops bindPointA(). */
     get pointA(): Vector2
-    set pointA(pointA: Returnable<Vector2Like>)
+    set pointA(pointA: Vector2Like)
 
-    /** Position of end point B. */
+    /** Position of end point B. Directly setting it stops bindPointB(). */
     get pointB(): Vector2
-    set pointB(pointB: Returnable<Vector2Like>)
+    set pointB(pointB: Vector2Like)
+
+    /**
+     * Automatically updates end point A each frame. \`func\` runs once per frame, and the
+     * point moves to whatever position it returns. Directly setting \`pointA\`, or calling
+     * \`setPoints\`, stops it.
+     *
+     * \`\`\`js
+     * const leash = new Line().bindPointA(() => player.position)
+     * \`\`\`
+     */
+    bindPointA(func: () => Vector2Like): this
+
+    /**
+     * Automatically updates end point B each frame. \`func\` runs once per frame, and the
+     * point moves to whatever position it returns. Directly setting \`pointB\`, or calling
+     * \`setPoints\`, stops it.
+     *
+     * \`\`\`js
+     * const leash = new Line().bindPointB(() => player.position)
+     * \`\`\`
+     */
+    bindPointB(func: () => Vector2Like): this
 
     /** The color of the line. */
     color: string
@@ -2433,7 +3064,7 @@ export const lineMembers = `    /** How long this object has existed, in seconds
     /** The distance between point A and point B. */
     readonly length: number
 
-    /** Set both endpoints of the line at once. */
+    /** Set both endpoints of the line at once. Stops bindPointA() and bindPointB(). */
     setPoints(pointA: Vector2Like, pointB: Vector2Like): void`
 export const linePropsOmitted = ``
 
@@ -2458,12 +3089,12 @@ export const hLineMembers = `    /** How long this object has existed, in second
      * Remove this object from the game. Does not automatically destroy any variables
      * it might be assigned to or remove it from any arrays it might belong to. You'll
      * have to do that yourself.
-     * 
+     *
      * If you need to destroy a variable, set it to null. e.g.
      * let variable = new Sprite()
      * // later, when ready to destroy:
      * variable = null
-     * 
+     *
      * [See the docs page on removing an object from an array.]()
      */
     destroy(): void
@@ -2482,6 +3113,45 @@ export const hLineMembers = `    /** How long this object has existed, in second
 
     /** Hide this object. */
     hide(): void
+
+    /** Send this object to layer above the current top layer, placing it in front of all other objects. */
+    sendToFront(): void
+
+    /** Send this object to the layer below the current bottom layer, placing it behind all other objects. */
+    sendToBack(): void
+
+    /**
+     * Send this object to the layer above another object, placing this object in front of \`other\`.
+     * Layer will be rounded up to the nearest integer, e.g. if \`other.layer\` is 2.3, using
+     * \`this.sendToLayerAbove(other)\` will place this object on layer 3.
+     */
+    sendToLayerAbove(other: Viewable): void
+
+    /**
+     * Send this object to the layer below another object, placing this object behind \`other\`.
+     * Layer will be rounded down to the nearest integer, e.g. if \`other.layer\` is 2.7, using
+     * \`this.sendToLayerBelow(other)\` will place this object on layer 2.
+     */
+    sendToLayerBelow(other: Viewable): void
+
+    /**
+     * Send this object to a layer between two other objects. \`back\` is the object that will
+     * show behind this one, \`front\` is the object that will show in front. The layer this object
+     * ends up on is the midpoint between the two layers. e.g. if \`back.layer\` is 0 and \`front.layer\`
+     * is 10, this object will be placed on layer 5.
+     *
+     * If \`back\` and \`front\` are on the same layer, ... TODO
+     *
+     * **NOTE:** The difference between \`back\` and \`front\` only matters when they're both on the same
+     * layer. Otherwise, the layers are detected and assigned for you. i.e. when \`back\` and \`front\` 
+     * are on different layers, both of these lines will do the same thing:
+     *
+     * \`\`\`js
+     * sprite.sendToLayerBetween(rectangle, circle)
+     * sprite.sendToLayerBetween(circle, rectangle)
+     * \`\`\`
+     */
+    sendToLayerBetween(back: Viewable, front: Viewable): void
 
     /** The vertical position of the line. */
     y: number
@@ -2514,12 +3184,12 @@ export const vLineMembers = `    /** How long this object has existed, in second
      * Remove this object from the game. Does not automatically destroy any variables
      * it might be assigned to or remove it from any arrays it might belong to. You'll
      * have to do that yourself.
-     * 
+     *
      * If you need to destroy a variable, set it to null. e.g.
      * let variable = new Sprite()
      * // later, when ready to destroy:
      * variable = null
-     * 
+     *
      * [See the docs page on removing an object from an array.]()
      */
     destroy(): void
@@ -2539,6 +3209,45 @@ export const vLineMembers = `    /** How long this object has existed, in second
     /** Hide this object. */
     hide(): void
 
+    /** Send this object to layer above the current top layer, placing it in front of all other objects. */
+    sendToFront(): void
+
+    /** Send this object to the layer below the current bottom layer, placing it behind all other objects. */
+    sendToBack(): void
+
+    /**
+     * Send this object to the layer above another object, placing this object in front of \`other\`.
+     * Layer will be rounded up to the nearest integer, e.g. if \`other.layer\` is 2.3, using
+     * \`this.sendToLayerAbove(other)\` will place this object on layer 3.
+     */
+    sendToLayerAbove(other: Viewable): void
+
+    /**
+     * Send this object to the layer below another object, placing this object behind \`other\`.
+     * Layer will be rounded down to the nearest integer, e.g. if \`other.layer\` is 2.7, using
+     * \`this.sendToLayerBelow(other)\` will place this object on layer 2.
+     */
+    sendToLayerBelow(other: Viewable): void
+
+    /**
+     * Send this object to a layer between two other objects. \`back\` is the object that will
+     * show behind this one, \`front\` is the object that will show in front. The layer this object
+     * ends up on is the midpoint between the two layers. e.g. if \`back.layer\` is 0 and \`front.layer\`
+     * is 10, this object will be placed on layer 5.
+     *
+     * If \`back\` and \`front\` are on the same layer, ... TODO
+     *
+     * **NOTE:** The difference between \`back\` and \`front\` only matters when they're both on the same
+     * layer. Otherwise, the layers are detected and assigned for you. i.e. when \`back\` and \`front\` 
+     * are on different layers, both of these lines will do the same thing:
+     *
+     * \`\`\`js
+     * sprite.sendToLayerBetween(rectangle, circle)
+     * sprite.sendToLayerBetween(circle, rectangle)
+     * \`\`\`
+     */
+    sendToLayerBetween(back: Viewable, front: Viewable): void
+
     /** The horizontal position of the line. */
     x: number
 
@@ -2549,9 +3258,1940 @@ export const vLineMembers = `    /** How long this object has existed, in second
     thickness: number`
 export const vLinePropsOmitted = ``
 
+export const uiSpriteDoc = `/**
+ * A Sprite that stays on the screen: its position and size are in screen pixels, and moving or
+ * zooming the camera doesn't affect it. Created in the center of the screen at its image's own
+ * size. Always shows in front of world objects.
+ */
+`
+export const uiSpritePropsFields = ``
+export const uiSpriteMembers = `    /** How long this object has existed, in seconds (not including paused time). */
+    readonly age: number
+
+    /** How long this object has existed, in milliseconds (not including paused time). */
+    readonly ageMs: number
+
+    readonly isDestroyed: boolean
+
+    /**
+     * Remove this object from the game. Does not automatically destroy any variables
+     * it might be assigned to or remove it from any arrays it might belong to. You'll
+     * have to do that yourself.
+     *
+     * If you need to destroy a variable, set it to null. e.g.
+     * let variable = new Sprite()
+     * // later, when ready to destroy:
+     * variable = null
+     *
+     * [See the docs page on removing an object from an array.]()
+     */
+    destroy(): void
+
+    /** Horizontal position on the screen, in pixels from its center. The camera doesn't affect it. */
+    x: number
+
+    /** Vertical position on the screen, in pixels from its center. The camera doesn't affect it. */
+    y: number
+
+    /** Position on the screen, in pixels from its center. The camera doesn't affect it. */
+    get position(): Vector2
+    set position(position: Vector2Like)
+
+    /**
+     * Always true. UI object always follow the camera and ignore zoom, so pinning does nothing.
+     * To have something move with the world, use a world object like Sprite instead of UI.Sprite.
+     */
+    pinned: boolean
+
+    /**
+     * Does nothing. UI objects already follow the camera and ignore zoom. To have something
+     * move with the world, use a world object like Sprite instead of UI.Sprite
+     */
+    pin(): void
+
+    /**
+     * Does nothing. UI objects already follow the camera and ignore zoom. To have something
+     * move with the world, use a world object like Sprite instead of UI.Sprite
+     */
+    unpin(): void
+
+    /**
+     * This object's positioning data relative to the screen. A UI object's own position is
+     * already relative to the screen, so these are the same as its x, y, edges and corners;
+     * they're here so code that works with any object can use screenSpace on this one too.
+     */
+    readonly screenSpace: AlignableScreenSpace
+
+    /**
+     * Distance between this object and a point.
+     * @param x The point's x coordinate.
+     * @param y The point's y coordinate.
+     */
+    distanceTo(x: number, y: number): number
+
+    /**
+     * Distance between the center of this object and the center of another object.
+     * @param other The other object.
+     */
+    distanceTo(other: Vector2Like): number
+
+    /**
+     * Set position on the screen.
+     * @param x New horizontal position, in pixels from the center of the screen.
+     * @param y New vertical position, in pixels from the center of the screen.
+     */
+    goTo(x: number, y: number): void
+
+    /**
+     * Set position on the screen.
+     * @param other New position on the screen. If it's a world object, this goes to where
+     * that object appears on the screen.
+     * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
+     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     */
+    goTo(other: Vector2Like, anchor?: AnchorPoint): void
+
+    /**
+     * Same as goTo: a UI object's position is already relative to the screen.
+     * @param x New horizontal position, in pixels from the center of the screen.
+     * @param y New vertical position, in pixels from the center of the screen.
+     */
+    goToScreen(x: number, y: number): void
+
+    /**
+     * Same as goTo: a UI object's position is already relative to the screen.
+     * @param other New position on the screen.
+     * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
+     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     */
+    goToScreen(other: Vector2Like, anchor?: AnchorPoint): void
+
+    /** Set position to a random point within the current visible screen area. */
+    goToRandom(): void
+
+    /**
+     * Horizontal size in pixels.
+     * @default the image's width (\`32\` with no src)
+     */
+    width: number
+
+    /**
+     * Vertical size in pixels.
+     * @default the image's height (\`32\` with no src)
+     */
+    height: number
+
+    /** Factor to multiply size by. Setting scale to 2 will double its size; 0.5 will halve it. */
+    scale: number
+
+    /** Rotation angle in degrees. */
+    rotation: number
+
+    /** Rotation angle in radians. */
+    radians: number
+
+    /** The direction this object considers to be forward. (normalized) */
+    get direction(): Vector2
+    set direction(dir: Vector2Like)
+
+    /**
+     * Rotation offset in degrees. Controls the neutral rotation of the object, for example you may want
+     * a sprite to point along its up direction when looking at other points instead of the default right.
+     *
+     * Set degrees directly with a number: \`this.rotationOffset = 90\`
+     *
+     * Set based on a Vector2: \`this.rotationOffset = Vector2.UP\`
+     */
+    get rotationOffset(): number
+    set rotationOffset(offset: number | Vector2Like)
+
+    /**
+     * Rotation offset in radians. Controls the neutral rotation of the object, for example you may want
+     * a sprite to point along its up direction when looking at other points instead of the default right.
+     *
+     * Set radians directly with a number: \`this.radiansOffset = 90\`
+     *
+     * Set based on a Vector2: \`this.radiansOffset = Vector2.UP\`
+     */
+    get radiansOffset(): number
+    set radiansOffset(offset: number | Vector2Like)
+
+    /**
+     * Rotates this object by a given amount.
+     * @param amount How much to rotate by.
+     * @param unit The angle unit ('radians' or 'degrees'), defaults to degrees.
+     * @param anchor The point on this object to rotate around, defaults to 'center'. e.g., if
+     * using 'bottomLeft', this object swings around its bottom left corner, which stays in place.
+     */
+    rotate(amount: number, unit?: 'radians' | 'degrees', anchor?: AnchorPoint): void
+
+    /**
+     * Rotates this object by a given amount in degrees.
+     * @param amount How much to rotate by, in degrees.
+     * @param anchor The point on this object to rotate around. e.g., if using 'bottomLeft',
+     * this object swings around its bottom left corner, which stays in place.
+     */
+    rotate(amount: number, anchor: AnchorPoint): void
+
+    /**
+     * X coordinate at the left edge of this object (its leftmost point, if rotated).
+     * Setting it resizes the object, keeping the right edge in place.
+     */
+    left: number
+
+    /**
+     * X coordinate at the right edge of this object (its rightmost point, if rotated).
+     * Setting it resizes the object, keeping the left edge in place.
+     */
+    right: number
+
+    /**
+     * Y coordinate at the top edge of this object (its highest point, if rotated).
+     * Setting it resizes the object, keeping the bottom edge in place.
+     */
+    top: number
+
+    /**
+     * Y coordinate at the bottom edge of this object (its lowest point, if rotated).
+     * Setting it resizes the object, keeping the top edge in place.
+     */
+    bottom: number
+
+    /** Position at the top left corner of this object. */
+    get topLeft(): Vector2
+    set topLeft(topLeft: Vector2Like)
+
+    /** Position at the top edge in the horizontal center of this object. */
+    get topCenter(): Vector2
+    set topCenter(topCenter: Vector2Like)
+
+    /** Position at the top right corner of this object. */
+    get topRight(): Vector2
+    set topRight(topRight: Vector2Like)
+
+    /** Position at the bottom left corner of this object. */
+    get bottomLeft(): Vector2
+    set bottomLeft(bottomLeft: Vector2Like)
+
+    /** Position at the bottom edge in the horizontal center of this object. */
+    get bottomCenter(): Vector2
+    set bottomCenter(bottomCenter: Vector2Like)
+
+    /** Position at the bottom right corner of this object. */
+    get bottomRight(): Vector2
+    set bottomRight(bottomRight: Vector2Like)
+
+    /** Position at the vertical center of the left edge of this object. */
+    get centerLeft(): Vector2
+    set centerLeft(centerLeft: Vector2Like)
+
+    /** Position at the vertical center of the right edge of this object. */
+    get centerRight(): Vector2
+    set centerRight(centerRight: Vector2Like)
+
+    /**
+     * Point this object toward another.
+     * @param other The point, vector, or positionable object to look at.
+     */
+    lookAt(other: Vector2Like): void
+
+    /**
+     * Move this object along its forward direction.
+     * @param distance How far to move.
+     */
+    move(distance: number): void
+
+    /**
+     * Rotate this object around a point.
+     * @param other The point, vector, or positionable object to orbit.
+     * @param unit The angle unit ('radians' or 'degrees'), defaults to degrees.
+     */
+    orbit(other: Vector2Like, angle: number, unit?: 'radians' | 'degrees'): void
+
+    /** The cursor shown when the mouse is over this object. */
+    get cursor(): Cursor
+    set cursor(cursor: Cursor | string)
+
+    /**
+     * Register input actions to run once each time a mouse event is detected.
+     * @param actions An object whose keys are strings representing mouse events, and whose values are the functions that activating that event should run.
+     */
+    onMouse(actions: MouseInputAction): void
+
+    /** Captures any pointer down event, either left or right mouse button. */
+    onClick(action?: PointerAction): void
+
+    /** Captures any pointer release event, either left or right mouse button. */
+    onRelease(action?: PointerAction): void
+
+    /** Captures only left button double clicks (two left clicks within 500ms). */
+    onDoubleClick(action?: PointerAction): void
+
+    /** Captures only left button press. */
+    onLeftClick(action?: PointerAction): void
+
+    /** Captures only left button release. */
+    onLeftRelease(action?: PointerAction): void
+
+    /** Captures only right button press. */
+    onRightClick(action?: PointerAction): void
+
+    /** Captures only right button release. */
+    onRightRelease(action?: PointerAction): void
+
+    /** Captures only middle button press. */
+    onMiddleClick(action?: PointerAction): void
+
+    /** Captures only middle button release. */
+    onMiddleRelease(action?: PointerAction): void
+
+    /** Captures the pointer entering the object. */
+    onMouseEnter(action?: PointerAction): void
+
+    /** Captures the pointer exiting the object. */
+    onMouseExit(action?: PointerAction): void
+
+    /** Captures the pointer dragging the object. */
+    onDrag(action?: PointerAction): void
+
+    /** Captures the beginning of the drag event. */
+    onDragStart(action?: PointerAction): void
+
+    /** Captures the end of the drag event. */
+    onDragEnd(action?: PointerAction): void
+
+    /** Captures scroll events while hovering over this object. */
+    onScroll(action?: ScrollAction): void
+
+    /** Captures the pointer moving while overlapping the object. */
+    onMouseMove(action?: PointerAction): void
+
+    /** Whether this object can be dragged with the mouse. */
+    draggable: boolean
+
+    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    readonly mouseOver: boolean
+
+    /** Set this object's hover cursor back to the default pointer. */
+    resetCursor(): void
+
+    /** Transparency, decimal value that ranges from 0.0 (transparent) to 1.0 (opaque). */
+    alpha: number
+
+    /** The render order. Objects with higher layer values will show in front of objects with lower values. */
+    layer: number
+
+    /** Whether this object is currently visible. */
+    visible: boolean
+
+    /** Show this object. */
+    show(): void
+
+    /** Hide this object. */
+    hide(): void
+
+    /** Send this object to layer above the current top layer, placing it in front of all other objects. */
+    sendToFront(): void
+
+    /** Send this object to the layer below the current bottom layer, placing it behind all other objects. */
+    sendToBack(): void
+
+    /**
+     * Send this object to the layer above another object, placing this object in front of \`other\`.
+     * Layer will be rounded up to the nearest integer, e.g. if \`other.layer\` is 2.3, using
+     * \`this.sendToLayerAbove(other)\` will place this object on layer 3.
+     */
+    sendToLayerAbove(other: Viewable): void
+
+    /**
+     * Send this object to the layer below another object, placing this object behind \`other\`.
+     * Layer will be rounded down to the nearest integer, e.g. if \`other.layer\` is 2.7, using
+     * \`this.sendToLayerBelow(other)\` will place this object on layer 2.
+     */
+    sendToLayerBelow(other: Viewable): void
+
+    /**
+     * Send this object to a layer between two other objects. \`back\` is the object that will
+     * show behind this one, \`front\` is the object that will show in front. The layer this object
+     * ends up on is the midpoint between the two layers. e.g. if \`back.layer\` is 0 and \`front.layer\`
+     * is 10, this object will be placed on layer 5.
+     *
+     * If \`back\` and \`front\` are on the same layer, ... TODO
+     *
+     * **NOTE:** The difference between \`back\` and \`front\` only matters when they're both on the same
+     * layer. Otherwise, the layers are detected and assigned for you. i.e. when \`back\` and \`front\` 
+     * are on different layers, both of these lines will do the same thing:
+     *
+     * \`\`\`js
+     * sprite.sendToLayerBetween(rectangle, circle)
+     * sprite.sendToLayerBetween(circle, rectangle)
+     * \`\`\`
+     */
+    sendToLayerBetween(back: Viewable, front: Viewable): void
+
+    /**
+     * The sprite's image: the name of an image file in your project, like 'player.png', a name you gave one with load(), or a URL.
+     * @default \`undefined\`
+     */
+    get src(): string | undefined
+    set src(keyOrPath: ImageSource | undefined | null)
+
+    /**
+     * Whether this sprite is tinted with some color.
+     * @readonly 
+     */
+    readonly isTinted: boolean
+
+    /**
+     * Tint mode applied when drawing a tint on the sprite's texture.
+     *
+     * | Mode | Effect |
+     * | ---- | ------ |
+     * | add | Tint color is added to texture color. |
+     * | fill | Tint color is used to fill the sprite with a solid color. |
+     * | hard_light | Tint color brightens light areas and darkens dark areas. Like overlay, but with tint colors swapped. |
+     * | multiply | Tint color is multiplied with texture color. |
+     * | overlay | Tint color brightens light areas and darkens dark areas. |
+     * | screen | Tint color brightens dark areas. |
+     * @default \`'multiply'\`
+     */
+    get tintMode(): TintModeName
+    set tintMode(mode: string)
+
+    /**
+     * Color the whole sprite is tinted. Setting it tints all four corners; a
+     * corner tinted afterwards (tintTopLeft, etc.) keeps its own color without
+     * changing this one. If no tint has been applied, this will be white: #ffffff.
+     * @default \`'#ffffff'\`
+     */
+    tint: string
+
+    /**
+     * Color the top left corner of the sprite is tinted. If no tint has been 
+     * applied to this corner specifically, this will be white: #ffffff.
+     * @default \`'#ffffff'\`
+     */
+    tintTopLeft: string
+
+    /**
+     * Color the top right corner of the sprite is tinted. If no tint has been 
+     * applied to this corner specifically, this will be white: #ffffff.
+     * @default \`'#ffffff'\`
+     */
+    tintTopRight: string
+
+    /**
+     * Color the bottom left corner of the sprite is tinted. If no tint has been 
+     * applied to this corner specifically, this will be white: #ffffff.
+     * @default \`'#ffffff'\`
+     */
+    tintBottomLeft: string
+
+    /**
+     * Color the bottom right corner of the sprite is tinted. If no tint has been 
+     * applied to this corner specifically, this will be white: #ffffff.
+     * @default \`'#ffffff'\`
+     */
+    tintBottomRight: string
+
+    /**
+     * Set the sprite's tint. If one argument is provided, the entire sprite is tinted
+     * that color. If multiple are provided, they apply tints in order: top left, top right,
+     * bottom left, bottom right. Any undefined values apply white. For example:
+     *
+     * \`setTint(Colors.Red)\` tints the whole sprite red
+     *
+     * \`setTint(Colors.Cyan, Colors.Magenta, Colors.Yello, Colors.Black)\` tints the
+     * top left corner cyan, the top right magenta, the bottom left yellow, and
+     * the bottom right black.
+     *
+     * \`setTint(Colors.Green, undefined, Colors.Blue)\` tints the top left corner green,
+     * the top right white, the bottom left blue, and the bottom right white.
+     */
+    setTint(allOrTopLeft: string, topRight?: string, bottomLeft?: string, bottomRight?: string): void
+
+    /** Remove the sprite's tint, setting all tint values to white, and tint mode to multiply. */
+    clearTint(): void
+
+    /** Temporarily disable the tint without unsetting the values. Can be re-enabled with showTint(). */
+    hideTint(): void
+
+    /** Enable a tint temporarily hidden with hideTint(). */
+    showTint(): void
+
+    /**
+     * Blend mode applied when drawing this sprite.
+     *
+     * | Mode | Effect |
+     * | ---- | ------ |
+     * | add | Where both shapes overlap the color is determined by adding color values. |
+     * | erase | ? |
+     * | normal | Default mode, draws new shapes on top of existing content. |
+     * | multiply | The pixels are of the top layer are multiplied with the corresponding pixel of the bottom layer. A darker picture is the result. |
+     * | screen | The pixels are inverted, multiplied, and inverted again. A lighter picture is the result (opposite of multiply) |
+     * @default \`'normal'\`
+     */
+    get blendMode(): BlendModeName
+    set blendMode(mode: string)
+
+    /**
+     * Used to access and/or modify this object's positioning data in world coordinates: the
+     * spot in the world it's over, given where the camera is and how far it's zoomed.
+     *
+     * For example, finding the point in the world under a crosshair:
+     *
+     * \`\`\`js
+     * const target = crosshair.worldSpace.position
+     * \`\`\`
+     */
+    readonly worldSpace: AlignableWorldSpace`
+
+export const uiLabelDoc = `/**
+ * A Label that stays on the screen: its position and size are in screen pixels, and moving or
+ * zooming the camera doesn't affect it. Created in the center of the screen. Always shows in
+ * front of world objects.
+ */
+`
+export const uiLabelPropsFields = ``
+export const uiLabelMembers = `    /** How long this object has existed, in seconds (not including paused time). */
+    readonly age: number
+
+    /** How long this object has existed, in milliseconds (not including paused time). */
+    readonly ageMs: number
+
+    readonly isDestroyed: boolean
+
+    /**
+     * Remove this object from the game. Does not automatically destroy any variables
+     * it might be assigned to or remove it from any arrays it might belong to. You'll
+     * have to do that yourself.
+     *
+     * If you need to destroy a variable, set it to null. e.g.
+     * let variable = new Sprite()
+     * // later, when ready to destroy:
+     * variable = null
+     *
+     * [See the docs page on removing an object from an array.]()
+     */
+    destroy(): void
+
+    /** Horizontal position on the screen, in pixels from its center. The camera doesn't affect it. */
+    x: number
+
+    /** Vertical position on the screen, in pixels from its center. The camera doesn't affect it. */
+    y: number
+
+    /** Position on the screen, in pixels from its center. The camera doesn't affect it. */
+    get position(): Vector2
+    set position(position: Vector2Like)
+
+    /**
+     * Always true. UI object always follow the camera and ignore zoom, so pinning does nothing.
+     * To have something move with the world, use a world object like Sprite instead of UI.Sprite.
+     */
+    pinned: boolean
+
+    /**
+     * Does nothing. UI objects already follow the camera and ignore zoom. To have something
+     * move with the world, use a world object like Sprite instead of UI.Sprite
+     */
+    pin(): void
+
+    /**
+     * Does nothing. UI objects already follow the camera and ignore zoom. To have something
+     * move with the world, use a world object like Sprite instead of UI.Sprite
+     */
+    unpin(): void
+
+    /**
+     * This object's positioning data relative to the screen. A UI object's own position is
+     * already relative to the screen, so these are the same as its x, y, edges and corners;
+     * they're here so code that works with any object can use screenSpace on this one too.
+     */
+    readonly screenSpace: AlignableScreenSpace
+
+    /**
+     * Distance between this object and a point.
+     * @param x The point's x coordinate.
+     * @param y The point's y coordinate.
+     */
+    distanceTo(x: number, y: number): number
+
+    /**
+     * Distance between the center of this object and the center of another object.
+     * @param other The other object.
+     */
+    distanceTo(other: Vector2Like): number
+
+    /**
+     * Set position on the screen.
+     * @param x New horizontal position, in pixels from the center of the screen.
+     * @param y New vertical position, in pixels from the center of the screen.
+     */
+    goTo(x: number, y: number): void
+
+    /**
+     * Set position on the screen.
+     * @param other New position on the screen. If it's a world object, this goes to where
+     * that object appears on the screen.
+     * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
+     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     */
+    goTo(other: Vector2Like, anchor?: AnchorPoint): void
+
+    /**
+     * Same as goTo: a UI object's position is already relative to the screen.
+     * @param x New horizontal position, in pixels from the center of the screen.
+     * @param y New vertical position, in pixels from the center of the screen.
+     */
+    goToScreen(x: number, y: number): void
+
+    /**
+     * Same as goTo: a UI object's position is already relative to the screen.
+     * @param other New position on the screen.
+     * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
+     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     */
+    goToScreen(other: Vector2Like, anchor?: AnchorPoint): void
+
+    /** Set position to a random point within the current visible screen area. */
+    goToRandom(): void
+
+    /** Horizontal size in pixels. */
+    width: number
+
+    /** Vertical size in pixels. */
+    height: number
+
+    /** Factor to multiply size by. Setting scale to 2 will double its size; 0.5 will halve it. */
+    scale: number
+
+    /** Rotation angle in degrees. */
+    rotation: number
+
+    /** Rotation angle in radians. */
+    radians: number
+
+    /** The direction this object considers to be forward. (normalized) */
+    get direction(): Vector2
+    set direction(dir: Vector2Like)
+
+    /**
+     * Rotation offset in degrees. Controls the neutral rotation of the object, for example you may want
+     * a sprite to point along its up direction when looking at other points instead of the default right.
+     *
+     * Set degrees directly with a number: \`this.rotationOffset = 90\`
+     *
+     * Set based on a Vector2: \`this.rotationOffset = Vector2.UP\`
+     */
+    get rotationOffset(): number
+    set rotationOffset(offset: number | Vector2Like)
+
+    /**
+     * Rotation offset in radians. Controls the neutral rotation of the object, for example you may want
+     * a sprite to point along its up direction when looking at other points instead of the default right.
+     *
+     * Set radians directly with a number: \`this.radiansOffset = 90\`
+     *
+     * Set based on a Vector2: \`this.radiansOffset = Vector2.UP\`
+     */
+    get radiansOffset(): number
+    set radiansOffset(offset: number | Vector2Like)
+
+    /**
+     * Rotates this object by a given amount.
+     * @param amount How much to rotate by.
+     * @param unit The angle unit ('radians' or 'degrees'), defaults to degrees.
+     * @param anchor The point on this object to rotate around, defaults to 'center'. e.g., if
+     * using 'bottomLeft', this object swings around its bottom left corner, which stays in place.
+     */
+    rotate(amount: number, unit?: 'radians' | 'degrees', anchor?: AnchorPoint): void
+
+    /**
+     * Rotates this object by a given amount in degrees.
+     * @param amount How much to rotate by, in degrees.
+     * @param anchor The point on this object to rotate around. e.g., if using 'bottomLeft',
+     * this object swings around its bottom left corner, which stays in place.
+     */
+    rotate(amount: number, anchor: AnchorPoint): void
+
+    /**
+     * X coordinate at the left edge of this object (its leftmost point, if rotated).
+     * Setting it resizes the object, keeping the right edge in place.
+     */
+    left: number
+
+    /**
+     * X coordinate at the right edge of this object (its rightmost point, if rotated).
+     * Setting it resizes the object, keeping the left edge in place.
+     */
+    right: number
+
+    /**
+     * Y coordinate at the top edge of this object (its highest point, if rotated).
+     * Setting it resizes the object, keeping the bottom edge in place.
+     */
+    top: number
+
+    /**
+     * Y coordinate at the bottom edge of this object (its lowest point, if rotated).
+     * Setting it resizes the object, keeping the top edge in place.
+     */
+    bottom: number
+
+    /** Position at the top left corner of this object. */
+    get topLeft(): Vector2
+    set topLeft(topLeft: Vector2Like)
+
+    /** Position at the top edge in the horizontal center of this object. */
+    get topCenter(): Vector2
+    set topCenter(topCenter: Vector2Like)
+
+    /** Position at the top right corner of this object. */
+    get topRight(): Vector2
+    set topRight(topRight: Vector2Like)
+
+    /** Position at the bottom left corner of this object. */
+    get bottomLeft(): Vector2
+    set bottomLeft(bottomLeft: Vector2Like)
+
+    /** Position at the bottom edge in the horizontal center of this object. */
+    get bottomCenter(): Vector2
+    set bottomCenter(bottomCenter: Vector2Like)
+
+    /** Position at the bottom right corner of this object. */
+    get bottomRight(): Vector2
+    set bottomRight(bottomRight: Vector2Like)
+
+    /** Position at the vertical center of the left edge of this object. */
+    get centerLeft(): Vector2
+    set centerLeft(centerLeft: Vector2Like)
+
+    /** Position at the vertical center of the right edge of this object. */
+    get centerRight(): Vector2
+    set centerRight(centerRight: Vector2Like)
+
+    /**
+     * Point this object toward another.
+     * @param other The point, vector, or positionable object to look at.
+     */
+    lookAt(other: Vector2Like): void
+
+    /**
+     * Move this object along its forward direction.
+     * @param distance How far to move.
+     */
+    move(distance: number): void
+
+    /**
+     * Rotate this object around a point.
+     * @param other The point, vector, or positionable object to orbit.
+     * @param unit The angle unit ('radians' or 'degrees'), defaults to degrees.
+     */
+    orbit(other: Vector2Like, angle: number, unit?: 'radians' | 'degrees'): void
+
+    /** The cursor shown when the mouse is over this object. */
+    get cursor(): Cursor
+    set cursor(cursor: Cursor | string)
+
+    /**
+     * Register input actions to run once each time a mouse event is detected.
+     * @param actions An object whose keys are strings representing mouse events, and whose values are the functions that activating that event should run.
+     */
+    onMouse(actions: MouseInputAction): void
+
+    /** Captures any pointer down event, either left or right mouse button. */
+    onClick(action?: PointerAction): void
+
+    /** Captures any pointer release event, either left or right mouse button. */
+    onRelease(action?: PointerAction): void
+
+    /** Captures only left button double clicks (two left clicks within 500ms). */
+    onDoubleClick(action?: PointerAction): void
+
+    /** Captures only left button press. */
+    onLeftClick(action?: PointerAction): void
+
+    /** Captures only left button release. */
+    onLeftRelease(action?: PointerAction): void
+
+    /** Captures only right button press. */
+    onRightClick(action?: PointerAction): void
+
+    /** Captures only right button release. */
+    onRightRelease(action?: PointerAction): void
+
+    /** Captures only middle button press. */
+    onMiddleClick(action?: PointerAction): void
+
+    /** Captures only middle button release. */
+    onMiddleRelease(action?: PointerAction): void
+
+    /** Captures the pointer entering the object. */
+    onMouseEnter(action?: PointerAction): void
+
+    /** Captures the pointer exiting the object. */
+    onMouseExit(action?: PointerAction): void
+
+    /** Captures the pointer dragging the object. */
+    onDrag(action?: PointerAction): void
+
+    /** Captures the beginning of the drag event. */
+    onDragStart(action?: PointerAction): void
+
+    /** Captures the end of the drag event. */
+    onDragEnd(action?: PointerAction): void
+
+    /** Captures scroll events while hovering over this object. */
+    onScroll(action?: ScrollAction): void
+
+    /** Captures the pointer moving while overlapping the object. */
+    onMouseMove(action?: PointerAction): void
+
+    /** Whether this object can be dragged with the mouse. */
+    draggable: boolean
+
+    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    readonly mouseOver: boolean
+
+    /** Set this object's hover cursor back to the default pointer. */
+    resetCursor(): void
+
+    /** Transparency, decimal value that ranges from 0.0 (transparent) to 1.0 (opaque). */
+    alpha: number
+
+    /** The render order. Objects with higher layer values will show in front of objects with lower values. */
+    layer: number
+
+    /** Whether this object is currently visible. */
+    visible: boolean
+
+    /** Show this object. */
+    show(): void
+
+    /** Hide this object. */
+    hide(): void
+
+    /** Send this object to layer above the current top layer, placing it in front of all other objects. */
+    sendToFront(): void
+
+    /** Send this object to the layer below the current bottom layer, placing it behind all other objects. */
+    sendToBack(): void
+
+    /**
+     * Send this object to the layer above another object, placing this object in front of \`other\`.
+     * Layer will be rounded up to the nearest integer, e.g. if \`other.layer\` is 2.3, using
+     * \`this.sendToLayerAbove(other)\` will place this object on layer 3.
+     */
+    sendToLayerAbove(other: Viewable): void
+
+    /**
+     * Send this object to the layer below another object, placing this object behind \`other\`.
+     * Layer will be rounded down to the nearest integer, e.g. if \`other.layer\` is 2.7, using
+     * \`this.sendToLayerBelow(other)\` will place this object on layer 2.
+     */
+    sendToLayerBelow(other: Viewable): void
+
+    /**
+     * Send this object to a layer between two other objects. \`back\` is the object that will
+     * show behind this one, \`front\` is the object that will show in front. The layer this object
+     * ends up on is the midpoint between the two layers. e.g. if \`back.layer\` is 0 and \`front.layer\`
+     * is 10, this object will be placed on layer 5.
+     *
+     * If \`back\` and \`front\` are on the same layer, ... TODO
+     *
+     * **NOTE:** The difference between \`back\` and \`front\` only matters when they're both on the same
+     * layer. Otherwise, the layers are detected and assigned for you. i.e. when \`back\` and \`front\` 
+     * are on different layers, both of these lines will do the same thing:
+     *
+     * \`\`\`js
+     * sprite.sendToLayerBetween(rectangle, circle)
+     * sprite.sendToLayerBetween(circle, rectangle)
+     * \`\`\`
+     */
+    sendToLayerBetween(back: Viewable, front: Viewable): void
+
+    /** Text content of the label. An array puts each item on its own line. */
+    get text(): string
+    set text(text: TextValue | TextValue[])
+
+    /** Font size. */
+    size: number
+
+    /** Font family. */
+    font: string
+
+    /** Fill color. */
+    color: string
+
+    /**
+     * Which side of the label stays in place when its text, size, or font changes:
+     * 'left', 'center', or 'right'. Lines of multi-line text line up on that side too.
+     *
+     * This doesn't move the label; place it by the same side to start with, e.g.
+     *
+     * \`\`\`js
+     * score.alignH = 'left'
+     * score.left = Screen.left + 20
+     * \`\`\`
+     * @default \`'center'\`
+     */
+    alignH: 'left' | 'center' | 'right'
+
+    /**
+     * Which edge of the label stays in place when its text, size, or font changes:
+     * 'top', 'center', or 'bottom'.
+     *
+     * This doesn't move the label; place it by the same edge to start with, e.g.
+     *
+     * \`\`\`js
+     * log.alignV = 'top'
+     * log.top = Screen.top - 20
+     * \`\`\`
+     * @default \`'center'\`
+     */
+    alignV: 'top' | 'center' | 'bottom'
+
+    /**
+     * Automatically updates the text each frame. \`func\` runs once per frame, and the label
+     * shows whatever it returns. Directly setting \`text\` stops it, e.g. using \`label.text = 'example'\`
+     *
+     * \`\`\`js
+     * const score = new Label().bindText(() => 'Score: ' + points)
+     * \`\`\`
+     */
+    bindText(func: () => TextValue | TextValue[]): this
+
+    /**
+     * Used to access and/or modify this object's positioning data in world coordinates: the
+     * spot in the world it's over, given where the camera is and how far it's zoomed.
+     *
+     * For example, finding the point in the world under a crosshair:
+     *
+     * \`\`\`js
+     * const target = crosshair.worldSpace.position
+     * \`\`\`
+     */
+    readonly worldSpace: AlignableWorldSpace`
+
+export const uiCircleDoc = `/**
+ * A Circle that stays on the screen: its position and size are in screen pixels, and moving or
+ * zooming the camera doesn't affect it. Created in the center of the screen. Always shows in
+ * front of world objects.
+ */
+`
+export const uiCirclePropsFields = ``
+export const uiCircleMembers = `    /** How long this object has existed, in seconds (not including paused time). */
+    readonly age: number
+
+    /** How long this object has existed, in milliseconds (not including paused time). */
+    readonly ageMs: number
+
+    readonly isDestroyed: boolean
+
+    /**
+     * Remove this object from the game. Does not automatically destroy any variables
+     * it might be assigned to or remove it from any arrays it might belong to. You'll
+     * have to do that yourself.
+     *
+     * If you need to destroy a variable, set it to null. e.g.
+     * let variable = new Sprite()
+     * // later, when ready to destroy:
+     * variable = null
+     *
+     * [See the docs page on removing an object from an array.]()
+     */
+    destroy(): void
+
+    /** Horizontal position on the screen, in pixels from its center. The camera doesn't affect it. */
+    x: number
+
+    /** Vertical position on the screen, in pixels from its center. The camera doesn't affect it. */
+    y: number
+
+    /** Position on the screen, in pixels from its center. The camera doesn't affect it. */
+    get position(): Vector2
+    set position(position: Vector2Like)
+
+    /**
+     * Always true. UI object always follow the camera and ignore zoom, so pinning does nothing.
+     * To have something move with the world, use a world object like Sprite instead of UI.Sprite.
+     */
+    pinned: boolean
+
+    /**
+     * Does nothing. UI objects already follow the camera and ignore zoom. To have something
+     * move with the world, use a world object like Sprite instead of UI.Sprite
+     */
+    pin(): void
+
+    /**
+     * Does nothing. UI objects already follow the camera and ignore zoom. To have something
+     * move with the world, use a world object like Sprite instead of UI.Sprite
+     */
+    unpin(): void
+
+    /**
+     * This object's positioning data relative to the screen. A UI object's own position is
+     * already relative to the screen, so these are the same as its x, y, edges and corners;
+     * they're here so code that works with any object can use screenSpace on this one too.
+     */
+    readonly screenSpace: AlignableScreenSpace
+
+    /**
+     * Distance between this object and a point.
+     * @param x The point's x coordinate.
+     * @param y The point's y coordinate.
+     */
+    distanceTo(x: number, y: number): number
+
+    /**
+     * Distance between the center of this object and the center of another object.
+     * @param other The other object.
+     */
+    distanceTo(other: Vector2Like): number
+
+    /**
+     * Set position on the screen.
+     * @param x New horizontal position, in pixels from the center of the screen.
+     * @param y New vertical position, in pixels from the center of the screen.
+     */
+    goTo(x: number, y: number): void
+
+    /**
+     * Set position on the screen.
+     * @param other New position on the screen. If it's a world object, this goes to where
+     * that object appears on the screen.
+     * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
+     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     */
+    goTo(other: Vector2Like, anchor?: AnchorPoint): void
+
+    /**
+     * Same as goTo: a UI object's position is already relative to the screen.
+     * @param x New horizontal position, in pixels from the center of the screen.
+     * @param y New vertical position, in pixels from the center of the screen.
+     */
+    goToScreen(x: number, y: number): void
+
+    /**
+     * Same as goTo: a UI object's position is already relative to the screen.
+     * @param other New position on the screen.
+     * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
+     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     */
+    goToScreen(other: Vector2Like, anchor?: AnchorPoint): void
+
+    /** Set position to a random point within the current visible screen area. */
+    goToRandom(): void
+
+    /**
+     * Horizontal size in pixels: the circle's diameter. Setting this changes height
+     * to match, and radius to width/2.
+     */
+    width: number
+
+    /**
+     * Vertical size in pixels: the circle's diameter. Setting this changes width
+     * to match, and radius to height/2.
+     */
+    height: number
+
+    /** Factor to multiply size by. Setting scale to 2 will double its size; 0.5 will halve it. */
+    scale: number
+
+    /** Rotation angle in degrees. */
+    rotation: number
+
+    /** Rotation angle in radians. */
+    radians: number
+
+    /** The direction this object considers to be forward. (normalized) */
+    get direction(): Vector2
+    set direction(dir: Vector2Like)
+
+    /**
+     * Rotation offset in degrees. Controls the neutral rotation of the object, for example you may want
+     * a sprite to point along its up direction when looking at other points instead of the default right.
+     *
+     * Set degrees directly with a number: \`this.rotationOffset = 90\`
+     *
+     * Set based on a Vector2: \`this.rotationOffset = Vector2.UP\`
+     */
+    get rotationOffset(): number
+    set rotationOffset(offset: number | Vector2Like)
+
+    /**
+     * Rotation offset in radians. Controls the neutral rotation of the object, for example you may want
+     * a sprite to point along its up direction when looking at other points instead of the default right.
+     *
+     * Set radians directly with a number: \`this.radiansOffset = 90\`
+     *
+     * Set based on a Vector2: \`this.radiansOffset = Vector2.UP\`
+     */
+    get radiansOffset(): number
+    set radiansOffset(offset: number | Vector2Like)
+
+    /**
+     * Rotates this object by a given amount.
+     * @param amount How much to rotate by.
+     * @param unit The angle unit ('radians' or 'degrees'), defaults to degrees.
+     * @param anchor The point on this object to rotate around, defaults to 'center'. e.g., if
+     * using 'bottomLeft', this object swings around its bottom left corner, which stays in place.
+     */
+    rotate(amount: number, unit?: 'radians' | 'degrees', anchor?: AnchorPoint): void
+
+    /**
+     * Rotates this object by a given amount in degrees.
+     * @param amount How much to rotate by, in degrees.
+     * @param anchor The point on this object to rotate around. e.g., if using 'bottomLeft',
+     * this object swings around its bottom left corner, which stays in place.
+     */
+    rotate(amount: number, anchor: AnchorPoint): void
+
+    /**
+     * X coordinate at the left edge of this object (its leftmost point, if rotated).
+     * Setting it resizes the object, keeping the right edge in place.
+     */
+    left: number
+
+    /**
+     * X coordinate at the right edge of this object (its rightmost point, if rotated).
+     * Setting it resizes the object, keeping the left edge in place.
+     */
+    right: number
+
+    /**
+     * Y coordinate at the top edge of this object (its highest point, if rotated).
+     * Setting it resizes the object, keeping the bottom edge in place.
+     */
+    top: number
+
+    /**
+     * Y coordinate at the bottom edge of this object (its lowest point, if rotated).
+     * Setting it resizes the object, keeping the top edge in place.
+     */
+    bottom: number
+
+    /** Position at the top left corner of this object. */
+    get topLeft(): Vector2
+    set topLeft(topLeft: Vector2Like)
+
+    /** Position at the top edge in the horizontal center of this object. */
+    get topCenter(): Vector2
+    set topCenter(topCenter: Vector2Like)
+
+    /** Position at the top right corner of this object. */
+    get topRight(): Vector2
+    set topRight(topRight: Vector2Like)
+
+    /** Position at the bottom left corner of this object. */
+    get bottomLeft(): Vector2
+    set bottomLeft(bottomLeft: Vector2Like)
+
+    /** Position at the bottom edge in the horizontal center of this object. */
+    get bottomCenter(): Vector2
+    set bottomCenter(bottomCenter: Vector2Like)
+
+    /** Position at the bottom right corner of this object. */
+    get bottomRight(): Vector2
+    set bottomRight(bottomRight: Vector2Like)
+
+    /** Position at the vertical center of the left edge of this object. */
+    get centerLeft(): Vector2
+    set centerLeft(centerLeft: Vector2Like)
+
+    /** Position at the vertical center of the right edge of this object. */
+    get centerRight(): Vector2
+    set centerRight(centerRight: Vector2Like)
+
+    /**
+     * Point this object toward another.
+     * @param other The point, vector, or positionable object to look at.
+     */
+    lookAt(other: Vector2Like): void
+
+    /**
+     * Move this object along its forward direction.
+     * @param distance How far to move.
+     */
+    move(distance: number): void
+
+    /**
+     * Rotate this object around a point.
+     * @param other The point, vector, or positionable object to orbit.
+     * @param unit The angle unit ('radians' or 'degrees'), defaults to degrees.
+     */
+    orbit(other: Vector2Like, angle: number, unit?: 'radians' | 'degrees'): void
+
+    /** The cursor shown when the mouse is over this object. */
+    get cursor(): Cursor
+    set cursor(cursor: Cursor | string)
+
+    /**
+     * Register input actions to run once each time a mouse event is detected.
+     * @param actions An object whose keys are strings representing mouse events, and whose values are the functions that activating that event should run.
+     */
+    onMouse(actions: MouseInputAction): void
+
+    /** Captures any pointer down event, either left or right mouse button. */
+    onClick(action?: PointerAction): void
+
+    /** Captures any pointer release event, either left or right mouse button. */
+    onRelease(action?: PointerAction): void
+
+    /** Captures only left button double clicks (two left clicks within 500ms). */
+    onDoubleClick(action?: PointerAction): void
+
+    /** Captures only left button press. */
+    onLeftClick(action?: PointerAction): void
+
+    /** Captures only left button release. */
+    onLeftRelease(action?: PointerAction): void
+
+    /** Captures only right button press. */
+    onRightClick(action?: PointerAction): void
+
+    /** Captures only right button release. */
+    onRightRelease(action?: PointerAction): void
+
+    /** Captures only middle button press. */
+    onMiddleClick(action?: PointerAction): void
+
+    /** Captures only middle button release. */
+    onMiddleRelease(action?: PointerAction): void
+
+    /** Captures the pointer entering the object. */
+    onMouseEnter(action?: PointerAction): void
+
+    /** Captures the pointer exiting the object. */
+    onMouseExit(action?: PointerAction): void
+
+    /** Captures the pointer dragging the object. */
+    onDrag(action?: PointerAction): void
+
+    /** Captures the beginning of the drag event. */
+    onDragStart(action?: PointerAction): void
+
+    /** Captures the end of the drag event. */
+    onDragEnd(action?: PointerAction): void
+
+    /** Captures scroll events while hovering over this object. */
+    onScroll(action?: ScrollAction): void
+
+    /** Captures the pointer moving while overlapping the object. */
+    onMouseMove(action?: PointerAction): void
+
+    /** Whether this object can be dragged with the mouse. */
+    draggable: boolean
+
+    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    readonly mouseOver: boolean
+
+    /** Set this object's hover cursor back to the default pointer. */
+    resetCursor(): void
+
+    /** Transparency, decimal value that ranges from 0.0 (transparent) to 1.0 (opaque). */
+    alpha: number
+
+    /** The render order. Objects with higher layer values will show in front of objects with lower values. */
+    layer: number
+
+    /** Whether this object is currently visible. */
+    visible: boolean
+
+    /** Show this object. */
+    show(): void
+
+    /** Hide this object. */
+    hide(): void
+
+    /** Send this object to layer above the current top layer, placing it in front of all other objects. */
+    sendToFront(): void
+
+    /** Send this object to the layer below the current bottom layer, placing it behind all other objects. */
+    sendToBack(): void
+
+    /**
+     * Send this object to the layer above another object, placing this object in front of \`other\`.
+     * Layer will be rounded up to the nearest integer, e.g. if \`other.layer\` is 2.3, using
+     * \`this.sendToLayerAbove(other)\` will place this object on layer 3.
+     */
+    sendToLayerAbove(other: Viewable): void
+
+    /**
+     * Send this object to the layer below another object, placing this object behind \`other\`.
+     * Layer will be rounded down to the nearest integer, e.g. if \`other.layer\` is 2.7, using
+     * \`this.sendToLayerBelow(other)\` will place this object on layer 2.
+     */
+    sendToLayerBelow(other: Viewable): void
+
+    /**
+     * Send this object to a layer between two other objects. \`back\` is the object that will
+     * show behind this one, \`front\` is the object that will show in front. The layer this object
+     * ends up on is the midpoint between the two layers. e.g. if \`back.layer\` is 0 and \`front.layer\`
+     * is 10, this object will be placed on layer 5.
+     *
+     * If \`back\` and \`front\` are on the same layer, ... TODO
+     *
+     * **NOTE:** The difference between \`back\` and \`front\` only matters when they're both on the same
+     * layer. Otherwise, the layers are detected and assigned for you. i.e. when \`back\` and \`front\` 
+     * are on different layers, both of these lines will do the same thing:
+     *
+     * \`\`\`js
+     * sprite.sendToLayerBetween(rectangle, circle)
+     * sprite.sendToLayerBetween(circle, rectangle)
+     * \`\`\`
+     */
+    sendToLayerBetween(back: Viewable, front: Viewable): void
+
+    /** Whether this object has an outline. */
+    readonly hasOutline: boolean
+
+    /** Outline color. Setting this to null or undefined will clear the outline. */
+    get outlineColor(): string | undefined
+    set outlineColor(color: Optional<string>)
+
+    /** Outline width/thickness. 0 when the object has no outline. */
+    outlineWidth: number
+
+    /**
+     * Outline's opacity. Range of 0-1 where 0 is transparent and 1 is opaque.
+     * 0 when the object has no outline.
+     */
+    outlineAlpha: number
+
+    /** Remove rectangle's outline; fill will stay visible if it was already. */
+    clearOutline(): void
+
+    /**
+     * Set each property of the outline all at once. If none are defined, the outline is cleared.
+     * @param color Outline color.
+     * @param width Outline width/thickness.
+     * @param alpha Outline's opacity. Range of 0-1 where 0 is transparent and 1 is opaque.
+     */
+    setOutline(color?: string, width?: number, alpha?: number): void
+
+    /** Fill color. */
+    get color(): string | undefined
+    set color(color: Optional<string>)
+
+    /** Remove fill (set to transparent); outline will stay visible if it was already. */
+    clearFill(): void
+
+    /** Distance in pixels from the center of the circle to the edge. */
+    radius: number
+
+    /**
+     * Used to access and/or modify this object's positioning data in world coordinates: the
+     * spot in the world it's over, given where the camera is and how far it's zoomed.
+     *
+     * For example, finding the point in the world under a crosshair:
+     *
+     * \`\`\`js
+     * const target = crosshair.worldSpace.position
+     * \`\`\`
+     */
+    readonly worldSpace: AlignableWorldSpace`
+
+export const uiRectangleDoc = `/**
+ * A Rectangle that stays on the screen: its position and size are in screen pixels, and moving
+ * or zooming the camera doesn't affect it. Created in the center of the screen. Always shows in
+ * front of world objects.
+ */
+`
+export const uiRectanglePropsFields = ``
+export const uiRectangleMembers = `    /** How long this object has existed, in seconds (not including paused time). */
+    readonly age: number
+
+    /** How long this object has existed, in milliseconds (not including paused time). */
+    readonly ageMs: number
+
+    readonly isDestroyed: boolean
+
+    /**
+     * Remove this object from the game. Does not automatically destroy any variables
+     * it might be assigned to or remove it from any arrays it might belong to. You'll
+     * have to do that yourself.
+     *
+     * If you need to destroy a variable, set it to null. e.g.
+     * let variable = new Sprite()
+     * // later, when ready to destroy:
+     * variable = null
+     *
+     * [See the docs page on removing an object from an array.]()
+     */
+    destroy(): void
+
+    /** Horizontal position on the screen, in pixels from its center. The camera doesn't affect it. */
+    x: number
+
+    /** Vertical position on the screen, in pixels from its center. The camera doesn't affect it. */
+    y: number
+
+    /** Position on the screen, in pixels from its center. The camera doesn't affect it. */
+    get position(): Vector2
+    set position(position: Vector2Like)
+
+    /**
+     * Always true. UI object always follow the camera and ignore zoom, so pinning does nothing.
+     * To have something move with the world, use a world object like Sprite instead of UI.Sprite.
+     */
+    pinned: boolean
+
+    /**
+     * Does nothing. UI objects already follow the camera and ignore zoom. To have something
+     * move with the world, use a world object like Sprite instead of UI.Sprite
+     */
+    pin(): void
+
+    /**
+     * Does nothing. UI objects already follow the camera and ignore zoom. To have something
+     * move with the world, use a world object like Sprite instead of UI.Sprite
+     */
+    unpin(): void
+
+    /**
+     * This object's positioning data relative to the screen. A UI object's own position is
+     * already relative to the screen, so these are the same as its x, y, edges and corners;
+     * they're here so code that works with any object can use screenSpace on this one too.
+     */
+    readonly screenSpace: AlignableScreenSpace
+
+    /**
+     * Distance between this object and a point.
+     * @param x The point's x coordinate.
+     * @param y The point's y coordinate.
+     */
+    distanceTo(x: number, y: number): number
+
+    /**
+     * Distance between the center of this object and the center of another object.
+     * @param other The other object.
+     */
+    distanceTo(other: Vector2Like): number
+
+    /**
+     * Set position on the screen.
+     * @param x New horizontal position, in pixels from the center of the screen.
+     * @param y New vertical position, in pixels from the center of the screen.
+     */
+    goTo(x: number, y: number): void
+
+    /**
+     * Set position on the screen.
+     * @param other New position on the screen. If it's a world object, this goes to where
+     * that object appears on the screen.
+     * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
+     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     */
+    goTo(other: Vector2Like, anchor?: AnchorPoint): void
+
+    /**
+     * Same as goTo: a UI object's position is already relative to the screen.
+     * @param x New horizontal position, in pixels from the center of the screen.
+     * @param y New vertical position, in pixels from the center of the screen.
+     */
+    goToScreen(x: number, y: number): void
+
+    /**
+     * Same as goTo: a UI object's position is already relative to the screen.
+     * @param other New position on the screen.
+     * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
+     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
+     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     */
+    goToScreen(other: Vector2Like, anchor?: AnchorPoint): void
+
+    /** Set position to a random point within the current visible screen area. */
+    goToRandom(): void
+
+    /** Horizontal size in pixels. */
+    width: number
+
+    /** Vertical size in pixels. */
+    height: number
+
+    /** Factor to multiply size by. Setting scale to 2 will double its size; 0.5 will halve it. */
+    scale: number
+
+    /** Rotation angle in degrees. */
+    rotation: number
+
+    /** Rotation angle in radians. */
+    radians: number
+
+    /** The direction this object considers to be forward. (normalized) */
+    get direction(): Vector2
+    set direction(dir: Vector2Like)
+
+    /**
+     * Rotation offset in degrees. Controls the neutral rotation of the object, for example you may want
+     * a sprite to point along its up direction when looking at other points instead of the default right.
+     *
+     * Set degrees directly with a number: \`this.rotationOffset = 90\`
+     *
+     * Set based on a Vector2: \`this.rotationOffset = Vector2.UP\`
+     */
+    get rotationOffset(): number
+    set rotationOffset(offset: number | Vector2Like)
+
+    /**
+     * Rotation offset in radians. Controls the neutral rotation of the object, for example you may want
+     * a sprite to point along its up direction when looking at other points instead of the default right.
+     *
+     * Set radians directly with a number: \`this.radiansOffset = 90\`
+     *
+     * Set based on a Vector2: \`this.radiansOffset = Vector2.UP\`
+     */
+    get radiansOffset(): number
+    set radiansOffset(offset: number | Vector2Like)
+
+    /**
+     * Rotates this object by a given amount.
+     * @param amount How much to rotate by.
+     * @param unit The angle unit ('radians' or 'degrees'), defaults to degrees.
+     * @param anchor The point on this object to rotate around, defaults to 'center'. e.g., if
+     * using 'bottomLeft', this object swings around its bottom left corner, which stays in place.
+     */
+    rotate(amount: number, unit?: 'radians' | 'degrees', anchor?: AnchorPoint): void
+
+    /**
+     * Rotates this object by a given amount in degrees.
+     * @param amount How much to rotate by, in degrees.
+     * @param anchor The point on this object to rotate around. e.g., if using 'bottomLeft',
+     * this object swings around its bottom left corner, which stays in place.
+     */
+    rotate(amount: number, anchor: AnchorPoint): void
+
+    /**
+     * X coordinate at the left edge of this object (its leftmost point, if rotated).
+     * Setting it resizes the object, keeping the right edge in place.
+     */
+    left: number
+
+    /**
+     * X coordinate at the right edge of this object (its rightmost point, if rotated).
+     * Setting it resizes the object, keeping the left edge in place.
+     */
+    right: number
+
+    /**
+     * Y coordinate at the top edge of this object (its highest point, if rotated).
+     * Setting it resizes the object, keeping the bottom edge in place.
+     */
+    top: number
+
+    /**
+     * Y coordinate at the bottom edge of this object (its lowest point, if rotated).
+     * Setting it resizes the object, keeping the top edge in place.
+     */
+    bottom: number
+
+    /** Position at the top left corner of this object. */
+    get topLeft(): Vector2
+    set topLeft(topLeft: Vector2Like)
+
+    /** Position at the top edge in the horizontal center of this object. */
+    get topCenter(): Vector2
+    set topCenter(topCenter: Vector2Like)
+
+    /** Position at the top right corner of this object. */
+    get topRight(): Vector2
+    set topRight(topRight: Vector2Like)
+
+    /** Position at the bottom left corner of this object. */
+    get bottomLeft(): Vector2
+    set bottomLeft(bottomLeft: Vector2Like)
+
+    /** Position at the bottom edge in the horizontal center of this object. */
+    get bottomCenter(): Vector2
+    set bottomCenter(bottomCenter: Vector2Like)
+
+    /** Position at the bottom right corner of this object. */
+    get bottomRight(): Vector2
+    set bottomRight(bottomRight: Vector2Like)
+
+    /** Position at the vertical center of the left edge of this object. */
+    get centerLeft(): Vector2
+    set centerLeft(centerLeft: Vector2Like)
+
+    /** Position at the vertical center of the right edge of this object. */
+    get centerRight(): Vector2
+    set centerRight(centerRight: Vector2Like)
+
+    /**
+     * Point this object toward another.
+     * @param other The point, vector, or positionable object to look at.
+     */
+    lookAt(other: Vector2Like): void
+
+    /**
+     * Move this object along its forward direction.
+     * @param distance How far to move.
+     */
+    move(distance: number): void
+
+    /**
+     * Rotate this object around a point.
+     * @param other The point, vector, or positionable object to orbit.
+     * @param unit The angle unit ('radians' or 'degrees'), defaults to degrees.
+     */
+    orbit(other: Vector2Like, angle: number, unit?: 'radians' | 'degrees'): void
+
+    /** The cursor shown when the mouse is over this object. */
+    get cursor(): Cursor
+    set cursor(cursor: Cursor | string)
+
+    /**
+     * Register input actions to run once each time a mouse event is detected.
+     * @param actions An object whose keys are strings representing mouse events, and whose values are the functions that activating that event should run.
+     */
+    onMouse(actions: MouseInputAction): void
+
+    /** Captures any pointer down event, either left or right mouse button. */
+    onClick(action?: PointerAction): void
+
+    /** Captures any pointer release event, either left or right mouse button. */
+    onRelease(action?: PointerAction): void
+
+    /** Captures only left button double clicks (two left clicks within 500ms). */
+    onDoubleClick(action?: PointerAction): void
+
+    /** Captures only left button press. */
+    onLeftClick(action?: PointerAction): void
+
+    /** Captures only left button release. */
+    onLeftRelease(action?: PointerAction): void
+
+    /** Captures only right button press. */
+    onRightClick(action?: PointerAction): void
+
+    /** Captures only right button release. */
+    onRightRelease(action?: PointerAction): void
+
+    /** Captures only middle button press. */
+    onMiddleClick(action?: PointerAction): void
+
+    /** Captures only middle button release. */
+    onMiddleRelease(action?: PointerAction): void
+
+    /** Captures the pointer entering the object. */
+    onMouseEnter(action?: PointerAction): void
+
+    /** Captures the pointer exiting the object. */
+    onMouseExit(action?: PointerAction): void
+
+    /** Captures the pointer dragging the object. */
+    onDrag(action?: PointerAction): void
+
+    /** Captures the beginning of the drag event. */
+    onDragStart(action?: PointerAction): void
+
+    /** Captures the end of the drag event. */
+    onDragEnd(action?: PointerAction): void
+
+    /** Captures scroll events while hovering over this object. */
+    onScroll(action?: ScrollAction): void
+
+    /** Captures the pointer moving while overlapping the object. */
+    onMouseMove(action?: PointerAction): void
+
+    /** Whether this object can be dragged with the mouse. */
+    draggable: boolean
+
+    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    readonly mouseOver: boolean
+
+    /** Set this object's hover cursor back to the default pointer. */
+    resetCursor(): void
+
+    /** Transparency, decimal value that ranges from 0.0 (transparent) to 1.0 (opaque). */
+    alpha: number
+
+    /** The render order. Objects with higher layer values will show in front of objects with lower values. */
+    layer: number
+
+    /** Whether this object is currently visible. */
+    visible: boolean
+
+    /** Show this object. */
+    show(): void
+
+    /** Hide this object. */
+    hide(): void
+
+    /** Send this object to layer above the current top layer, placing it in front of all other objects. */
+    sendToFront(): void
+
+    /** Send this object to the layer below the current bottom layer, placing it behind all other objects. */
+    sendToBack(): void
+
+    /**
+     * Send this object to the layer above another object, placing this object in front of \`other\`.
+     * Layer will be rounded up to the nearest integer, e.g. if \`other.layer\` is 2.3, using
+     * \`this.sendToLayerAbove(other)\` will place this object on layer 3.
+     */
+    sendToLayerAbove(other: Viewable): void
+
+    /**
+     * Send this object to the layer below another object, placing this object behind \`other\`.
+     * Layer will be rounded down to the nearest integer, e.g. if \`other.layer\` is 2.7, using
+     * \`this.sendToLayerBelow(other)\` will place this object on layer 2.
+     */
+    sendToLayerBelow(other: Viewable): void
+
+    /**
+     * Send this object to a layer between two other objects. \`back\` is the object that will
+     * show behind this one, \`front\` is the object that will show in front. The layer this object
+     * ends up on is the midpoint between the two layers. e.g. if \`back.layer\` is 0 and \`front.layer\`
+     * is 10, this object will be placed on layer 5.
+     *
+     * If \`back\` and \`front\` are on the same layer, ... TODO
+     *
+     * **NOTE:** The difference between \`back\` and \`front\` only matters when they're both on the same
+     * layer. Otherwise, the layers are detected and assigned for you. i.e. when \`back\` and \`front\` 
+     * are on different layers, both of these lines will do the same thing:
+     *
+     * \`\`\`js
+     * sprite.sendToLayerBetween(rectangle, circle)
+     * sprite.sendToLayerBetween(circle, rectangle)
+     * \`\`\`
+     */
+    sendToLayerBetween(back: Viewable, front: Viewable): void
+
+    /** Whether this object has an outline. */
+    readonly hasOutline: boolean
+
+    /** Outline color. Setting this to null or undefined will clear the outline. */
+    get outlineColor(): string | undefined
+    set outlineColor(color: Optional<string>)
+
+    /** Outline width/thickness. 0 when the object has no outline. */
+    outlineWidth: number
+
+    /**
+     * Outline's opacity. Range of 0-1 where 0 is transparent and 1 is opaque.
+     * 0 when the object has no outline.
+     */
+    outlineAlpha: number
+
+    /** Remove rectangle's outline; fill will stay visible if it was already. */
+    clearOutline(): void
+
+    /**
+     * Set each property of the outline all at once. If none are defined, the outline is cleared.
+     * @param color Outline color.
+     * @param width Outline width/thickness.
+     * @param alpha Outline's opacity. Range of 0-1 where 0 is transparent and 1 is opaque.
+     */
+    setOutline(color?: string, width?: number, alpha?: number): void
+
+    /** Fill color. */
+    get color(): string | undefined
+    set color(color: Optional<string>)
+
+    /** Remove fill (set to transparent); outline will stay visible if it was already. */
+    clearFill(): void
+
+    /** Radius of the rectangle's corners. Set to 0 to remove rounding and use default sharp corners. */
+    cornerRadius: number
+
+    /**
+     * Used to access and/or modify this object's positioning data in world coordinates: the
+     * spot in the world it's over, given where the camera is and how far it's zoomed.
+     *
+     * For example, finding the point in the world under a crosshair:
+     *
+     * \`\`\`js
+     * const target = crosshair.worldSpace.position
+     * \`\`\`
+     */
+    readonly worldSpace: AlignableWorldSpace`
+
+export const uiLineDoc = `/**
+ * A Line that stays on the screen: its end points are in screen pixels, and moving or zooming
+ * the camera doesn't affect it. Always shows in front of world objects.
+ */
+`
+export const uiLinePropsFields = ``
+export const uiLineMembers = `    /** How long this object has existed, in seconds (not including paused time). */
+    readonly age: number
+
+    /** How long this object has existed, in milliseconds (not including paused time). */
+    readonly ageMs: number
+
+    readonly isDestroyed: boolean
+
+    /**
+     * Remove this object from the game. Does not automatically destroy any variables
+     * it might be assigned to or remove it from any arrays it might belong to. You'll
+     * have to do that yourself.
+     *
+     * If you need to destroy a variable, set it to null. e.g.
+     * let variable = new Sprite()
+     * // later, when ready to destroy:
+     * variable = null
+     *
+     * [See the docs page on removing an object from an array.]()
+     */
+    destroy(): void
+
+    /** Transparency, decimal value that ranges from 0.0 (transparent) to 1.0 (opaque). */
+    alpha: number
+
+    /** The render order. Objects with higher layer values will show in front of objects with lower values. */
+    layer: number
+
+    /** Whether this object is currently visible. */
+    visible: boolean
+
+    /** Show this object. */
+    show(): void
+
+    /** Hide this object. */
+    hide(): void
+
+    /** Send this object to layer above the current top layer, placing it in front of all other objects. */
+    sendToFront(): void
+
+    /** Send this object to the layer below the current bottom layer, placing it behind all other objects. */
+    sendToBack(): void
+
+    /**
+     * Send this object to the layer above another object, placing this object in front of \`other\`.
+     * Layer will be rounded up to the nearest integer, e.g. if \`other.layer\` is 2.3, using
+     * \`this.sendToLayerAbove(other)\` will place this object on layer 3.
+     */
+    sendToLayerAbove(other: Viewable): void
+
+    /**
+     * Send this object to the layer below another object, placing this object behind \`other\`.
+     * Layer will be rounded down to the nearest integer, e.g. if \`other.layer\` is 2.7, using
+     * \`this.sendToLayerBelow(other)\` will place this object on layer 2.
+     */
+    sendToLayerBelow(other: Viewable): void
+
+    /**
+     * Send this object to a layer between two other objects. \`back\` is the object that will
+     * show behind this one, \`front\` is the object that will show in front. The layer this object
+     * ends up on is the midpoint between the two layers. e.g. if \`back.layer\` is 0 and \`front.layer\`
+     * is 10, this object will be placed on layer 5.
+     *
+     * If \`back\` and \`front\` are on the same layer, ... TODO
+     *
+     * **NOTE:** The difference between \`back\` and \`front\` only matters when they're both on the same
+     * layer. Otherwise, the layers are detected and assigned for you. i.e. when \`back\` and \`front\` 
+     * are on different layers, both of these lines will do the same thing:
+     *
+     * \`\`\`js
+     * sprite.sendToLayerBetween(rectangle, circle)
+     * sprite.sendToLayerBetween(circle, rectangle)
+     * \`\`\`
+     */
+    sendToLayerBetween(back: Viewable, front: Viewable): void
+
+    /** Rotation angle in degrees. */
+    rotation: number
+
+    /** Rotation angle in radians. */
+    radians: number
+
+    /** The direction this object considers to be forward. (normalized) */
+    get direction(): Vector2
+    set direction(dir: Vector2Like)
+
+    /**
+     * Rotation offset in degrees. Controls the neutral rotation of the object, for example you may want
+     * a sprite to point along its up direction when looking at other points instead of the default right.
+     *
+     * Set degrees directly with a number: \`this.rotationOffset = 90\`
+     *
+     * Set based on a Vector2: \`this.rotationOffset = Vector2.UP\`
+     */
+    get rotationOffset(): number
+    set rotationOffset(offset: number | Vector2Like)
+
+    /**
+     * Rotation offset in radians. Controls the neutral rotation of the object, for example you may want
+     * a sprite to point along its up direction when looking at other points instead of the default right.
+     *
+     * Set radians directly with a number: \`this.radiansOffset = 90\`
+     *
+     * Set based on a Vector2: \`this.radiansOffset = Vector2.UP\`
+     */
+    get radiansOffset(): number
+    set radiansOffset(offset: number | Vector2Like)
+
+    /**
+     * Rotates this object by a given amount.
+     * @param amount How much to rotate by.
+     * @param unit The angle unit ('radians' or 'degrees'), defaults to degrees.
+     * @param anchor The point on this object to rotate around, defaults to 'center'. e.g., if
+     * using 'bottomLeft', this object swings around its bottom left corner, which stays in place.
+     */
+    rotate(amount: number, unit?: 'radians' | 'degrees', anchor?: AnchorPoint): void
+
+    /**
+     * Rotates this object by a given amount in degrees.
+     * @param amount How much to rotate by, in degrees.
+     * @param anchor The point on this object to rotate around. e.g., if using 'bottomLeft',
+     * this object swings around its bottom left corner, which stays in place.
+     */
+    rotate(amount: number, anchor: AnchorPoint): void
+
+    /** Position of end point A on the screen, in pixels from its center. */
+    get pointA(): Vector2
+    set pointA(pointA: Vector2Like)
+
+    /** Position of end point B on the screen, in pixels from its center. */
+    get pointB(): Vector2
+    set pointB(pointB: Vector2Like)
+
+    /**
+     * Automatically updates end point A each frame. \`func\` runs once per frame, and the
+     * point moves to whatever position it returns. Directly setting \`pointA\`, or calling
+     * \`setPoints\`, stops it.
+     *
+     * \`\`\`js
+     * const leash = new Line().bindPointA(() => player.position)
+     * \`\`\`
+     */
+    bindPointA(func: () => Vector2Like): this
+
+    /**
+     * Automatically updates end point B each frame. \`func\` runs once per frame, and the
+     * point moves to whatever position it returns. Directly setting \`pointB\`, or calling
+     * \`setPoints\`, stops it.
+     *
+     * \`\`\`js
+     * const leash = new Line().bindPointB(() => player.position)
+     * \`\`\`
+     */
+    bindPointB(func: () => Vector2Like): this
+
+    /** The color of the line. */
+    color: string
+
+    /** The thickness of the line. */
+    thickness: number
+
+    /** The distance between point A and point B. */
+    readonly length: number
+
+    /** Set both endpoints of the line at once. Stops bindPointA() and bindPointB(). */
+    setPoints(pointA: Vector2Like, pointB: Vector2Like): void`
+
 export const soundDoc = `/** A sound that can play an audio file. */
 `
-export const soundPropsFields = `    /** The sound's audio: the name of an audio file in your project, like 'jump.mp3', or a URL. */
+export const soundPropsFields = `    /** The sound's audio: the name of an audio file in your project, like 'jump.mp3', a name you gave one with load(), or a URL. */
     src?: AudioSource
 
     /**
@@ -2631,7 +5271,7 @@ export const soundMembers = `    /** Set any number of sound properties at once.
      */
     reset(): void
 
-    /** The sound's audio: the name of an audio file in your project, like 'jump.mp3', or a URL. */
+    /** The sound's audio: the name of an audio file in your project, like 'jump.mp3', a name you gave one with load(), or a URL. */
     get src(): string
     set src(src: AudioSource)
 
@@ -3020,145 +5660,141 @@ export const screenDoc = `/** Game screen reference. */
 `
 export const screenPropsFields = ``
 export const screenMembers = `    /**
-     * Game screen width.
+     * Game screen width in pixels. Camera zoom doesn't change it.
      * @readonly 
      */
     readonly width: number
 
     /**
-     * Game screen height.
+     * Game screen height in pixels. Camera zoom doesn't change it.
      * @readonly 
      */
     readonly height: number
 
     /**
-     * Y value of the top edge of the game screen, in screen-space coordinates.
-     * 
-     * **NOTE:** This value changes with screen size, *not* camera position.
-     * It's meant to be used with screen-based position setters, as in
-     * \`rect.screenY = Screen.top\`. Using \`rect.y = Screen.top\` only puts
-     * rect at the top edge of the screen if Camera.y is 0.
+     * Y value of the top edge of the game screen, in pixels from the center of the screen.
+     *
+     * **NOTE:** This value changes with screen size, *not* camera position or zoom.
+     * Use it to place UI objects, as in \`title.y = Screen.top - 40\`, or with a world
+     * object's screenSpace, as in \`rect.screenSpace.y = Screen.top - 40\`. Using
+     * \`rect.y = Screen.top\` on a world object only puts rect at the top edge of the
+     * screen if the camera is at [0, 0] and zoom 1.
      * @readonly 
      */
     readonly top: number
 
     /**
-     * Y value of the bottom edge of the game screen, in screen-space coordinates.
-     * 
-     * **NOTE:** This value changes with screen size, *not* camera position.
-     * It's meant to be used with screen-based position setters, as in
-     * \`rect.screenY = Screen.bottom\`. Using \`rect.y = Screen.bottom\` only puts
-     * rect at the bottom edge of the screen if Camera.y is 0.
+     * Y value of the bottom edge of the game screen, in pixels from the center of the screen.
+     *
+     * **NOTE:** This value changes with screen size, *not* camera position or zoom.
+     * Use it to place UI objects, as in \`hint.y = Screen.bottom + 40\`, or with a world
+     * object's screenSpace, as in \`rect.screenSpace.y = Screen.bottom + 40\`. Using
+     * \`rect.y = Screen.bottom\` on a world object only puts rect at the bottom edge of
+     * the screen if the camera is at [0, 0] and zoom 1.
      * @readonly 
      */
     readonly bottom: number
 
     /**
-     * X value of the left edge of the game screen, in screen-space coordinates.
-     * 
-     * **NOTE:** This value changes with screen size, *not* camera position.
-     * It's meant to be used with screen-based position setters, as in
-     * \`rect.screenX = Screen.left\`. Using \`rect.x = Screen.left\` only puts
-     * rect at the left edge of the screen if Camera.x is 0.
+     * X value of the left edge of the game screen, in pixels from the center of the screen.
+     *
+     * **NOTE:** This value changes with screen size, *not* camera position or zoom.
+     * Use it to place UI objects, as in \`menu.x = Screen.left + 100\`, or with a world
+     * object's screenSpace, as in \`rect.screenSpace.x = Screen.left + 100\`. Using
+     * \`rect.x = Screen.left\` on a world object only puts rect at the left edge of the
+     * screen if the camera is at [0, 0] and zoom 1.
      * @readonly 
      */
     readonly left: number
 
     /**
-     * X value of the right edge of the game screen, in screen-space coordinates.
-     * 
-     * **NOTE:** This value changes with screen size, *not* camera position.
-     * It's meant to be used with screen-based position setters, as in
-     * \`rect.screenX = Screen.right\`. Using \`rect.x = Screen.right\` only puts
-     * rect at the right edge of the screen if Camera.x is 0.
+     * X value of the right edge of the game screen, in pixels from the center of the screen.
+     *
+     * **NOTE:** This value changes with screen size, *not* camera position or zoom.
+     * Use it to place UI objects, as in \`menu.x = Screen.right - 100\`, or with a world
+     * object's screenSpace, as in \`rect.screenSpace.x = Screen.right - 100\`. Using
+     * \`rect.x = Screen.right\` on a world object only puts rect at the right edge of
+     * the screen if the camera is at [0, 0] and zoom 1.
      * @readonly 
      */
     readonly right: number
 
     /**
-     * Position of the top left corner of the game screen, in screen-space coordinates.
-     * 
-     * **NOTE:** This value changes with screen size, *not* camera position.
-     * It's meant to be used with screen-based position setters, as in
-     * \`rect.screenTopLeft = Screen.topLeft\`. Using \`rect.topLeft = Screen.topLeft\` only puts
-     * rect at the top left corner of the screen if Camera.position is [0, 0].
+     * Position of the top left corner of the game screen, in pixels from the center of the screen.
+     *
+     * **NOTE:** This value changes with screen size, *not* camera position or zoom.
+     * Use it to place UI objects, as in \`scoreLabel.goTo(Screen.topLeft, 'topLeft')\`, or a
+     * world object by its screen position, as in \`rect.goToScreen(Screen.topLeft, 'topLeft')\`.
      * @readonly 
      */
     readonly topLeft: Vector2
 
     /**
-     * Position of the center of the top edge of the game screen, in screen-space coordinates.
-     * 
-     * **NOTE:** This value changes with screen size, *not* camera position.
-     * It's meant to be used with screen-based position setters, as in
-     * \`rect.screenTopCenter = Screen.topCenter\`. Using \`rect.topCenter = Screen.topCenter\` only puts
-     * rect at the center of the top edge of the screen if Camera.position is [0, 0].
+     * Position of the center of the top edge of the game screen, in pixels from the center of the screen.
+     *
+     * **NOTE:** This value changes with screen size, *not* camera position or zoom.
+     * Use it to place UI objects, as in \`title.goTo(Screen.topCenter, 'topCenter')\`, or a
+     * world object by its screen position, as in \`rect.goToScreen(Screen.topCenter, 'topCenter')\`.
      * @readonly 
      */
     readonly topCenter: Vector2
 
     /**
-     * Position of the top right corner of the game screen, in screen-space coordinates.
-     * 
-     * **NOTE:** This value changes with screen size, *not* camera position.
-     * It's meant to be used with screen-based position setters, as in
-     * \`rect.screenTopRight = Screen.topRight\`. Using \`rect.topRight = Screen.topRight\` only puts
-     * rect at the top right corner of the screen if Camera.position is [0, 0].
+     * Position of the top right corner of the game screen, in pixels from the center of the screen.
+     *
+     * **NOTE:** This value changes with screen size, *not* camera position or zoom.
+     * Use it to place UI objects, as in \`scoreLabel.goTo(Screen.topRight, 'topRight')\`, or a
+     * world object by its screen position, as in \`rect.goToScreen(Screen.topRight, 'topRight')\`.
      * @readonly 
      */
     readonly topRight: Vector2
 
     /**
-     * Position of the bottom left corner of the game screen, in screen-space coordinates.
-     * 
-     * **NOTE:** This value changes with screen size, *not* camera position.
-     * It's meant to be used with screen-based position setters, as in
-     * \`rect.screenBottomLeft = Screen.bottomLeft\`. Using \`rect.bottomLeft = Screen.bottomLeft\` only puts
-     * rect at the bottom left corner of the screen if Camera.position is [0, 0].
+     * Position of the bottom left corner of the game screen, in pixels from the center of the screen.
+     *
+     * **NOTE:** This value changes with screen size, *not* camera position or zoom.
+     * Use it to place UI objects, as in \`healthBar.goTo(Screen.bottomLeft, 'bottomLeft')\`, or a
+     * world object by its screen position, as in \`rect.goToScreen(Screen.bottomLeft, 'bottomLeft')\`.
      * @readonly 
      */
     readonly bottomLeft: Vector2
 
     /**
-     * Position of the center of the bottom edge of the game screen, in screen-space coordinates.
-     * 
-     * **NOTE:** This value changes with screen size, *not* camera position.
-     * It's meant to be used with screen-based position setters, as in
-     * \`rect.screenBottomCenter = Screen.bottomCenter\`. Using \`rect.bottomCenter = Screen.bottomCenter\` only puts
-     * rect at the center of the bottom edge of the screen if Camera.position is [0, 0].
+     * Position of the center of the bottom edge of the game screen, in pixels from the center of the screen.
+     *
+     * **NOTE:** This value changes with screen size, *not* camera position or zoom.
+     * Use it to place UI objects, as in \`hint.goTo(Screen.bottomCenter, 'bottomCenter')\`, or a
+     * world object by its screen position, as in \`rect.goToScreen(Screen.bottomCenter, 'bottomCenter')\`.
      * @readonly 
      */
     readonly bottomCenter: Vector2
 
     /**
-     * Position of the bottom right corner of the game screen, in screen-space coordinates.
-     * 
-     * **NOTE:** This value changes with screen size, *not* camera position.
-     * It's meant to be used with screen-based position setters, as in
-     * \`rect.screenBottomRight = Screen.bottomRight\`. Using \`rect.bottomRight = Screen.bottomRight\` only puts
-     * rect at the bottom right corner of the screen if Camera.position is [0, 0].
+     * Position of the bottom right corner of the game screen, in pixels from the center of the screen.
+     *
+     * **NOTE:** This value changes with screen size, *not* camera position or zoom.
+     * Use it to place UI objects, as in \`minimap.goTo(Screen.bottomRight, 'bottomRight')\`, or a
+     * world object by its screen position, as in \`rect.goToScreen(Screen.bottomRight, 'bottomRight')\`.
      * @readonly 
      */
     readonly bottomRight: Vector2
 
     /**
-     * Position of the center of the left edge of the game screen, in screen-space coordinates.
-     * 
-     * **NOTE:** This value changes with screen size, *not* camera position.
-     * It's meant to be used with screen-based position setters, as in
-     * \`rect.screenCenterLeft = Screen.centerLeft\`. Using \`rect.centerLeft = Screen.centerLeft\` only puts
-     * rect at the center of the left edge of the screen if Camera.position is [0, 0].
+     * Position of the center of the left edge of the game screen, in pixels from the center of the screen.
+     *
+     * **NOTE:** This value changes with screen size, *not* camera position or zoom.
+     * Use it to place UI objects, as in \`menu.goTo(Screen.centerLeft, 'centerLeft')\`, or a
+     * world object by its screen position, as in \`rect.goToScreen(Screen.centerLeft, 'centerLeft')\`.
      * @readonly 
      */
     readonly centerLeft: Vector2
 
     /**
-     * Position of the center of the right edge of the game screen, in screen-space coordinates.
-     * 
-     * **NOTE:** This value changes with screen size, *not* camera position.
-     * It's meant to be used with screen-based position setters, as in
-     * \`rect.screenCenterRight = Screen.centerRight\`. Using \`rect.centerRight = Screen.centerRight\` only puts
-     * rect at the center of the right edge of the screen if Camera.position is [0, 0].
+     * Position of the center of the right edge of the game screen, in pixels from the center of the screen.
+     *
+     * **NOTE:** This value changes with screen size, *not* camera position or zoom.
+     * Use it to place UI objects, as in \`menu.goTo(Screen.centerRight, 'centerRight')\`, or a
+     * world object by its screen position, as in \`rect.goToScreen(Screen.centerRight, 'centerRight')\`.
      * @readonly 
      */
     readonly centerRight: Vector2`
@@ -3196,7 +5832,7 @@ export const backgroundMembers = `    /**
      * background will get larger as you zoom in and smaller as you zoom out. When
      * it's false, the background stays the same size regardless of zoom.
      * Switching style to Tile turns this on.
-     * 
+     *
      * _Default:_  false
      */
     canZoom: boolean
@@ -3205,7 +5841,7 @@ export const backgroundMembers = `    /**
      * Whether the background image follows the camera. When this is true, the
      * background will stay on the screen as the camera moves around. When it's
      * false, the background will be stuck in place in the world.
-     * 
+     *
      * _Default:_  true
      */
     followCamera: boolean
@@ -3218,7 +5854,7 @@ export const backgroundMembers = `    /**
 
     /**
      * Every available background image style, for use with Background.style. For example:
-     * 
+     *
      * \`Background.style = Background.Styles.Fit\`
      */
     readonly Styles: {
@@ -3240,7 +5876,7 @@ export const backgroundMembers = `    /**
 
     /**
      * The background image's source, if one exists.
-     * 
+     *
      * _Default:_  undefined
      */
     get image(): string | undefined
@@ -3248,14 +5884,14 @@ export const backgroundMembers = `    /**
 
     /**
      * Size/placement style of the background image.
-     * 
+     *
      * _Default:_  'fill'
      */
     style: BackgroundStyle
 
     /**
      * Color of the background.
-     * 
+     *
      * _Default:_  #444444
      */
     color: string
@@ -3476,9 +6112,8 @@ export const randomDoc = `/** A collection of functions useful for generating ra
 `
 export const randomPropsFields = ``
 export const randomMembers = `    /**
-     * Without arguments: returns a random float of any possible value, from around -1.79 * 10^308 to
-     * 1.79 * 10^308, the limit for 64-bit floats. That's from -179 uncentillion to 179 uncentillion.
-     * The majority of the numbers returned will have extremely large absolute values.
+     * Without arguments: returns a random float between 0 and 1 on the interval [0, 1) (0 inclusive, 1 exclusive).
+     * That means that 0 is a (very rare) possibility, but the result can never be 1, only very close.
      */
     number(): number
 
@@ -3577,6 +6212,18 @@ export const filesMembers = `    /**
      */
     readLines(name: TextSource): string[]`
 
+export const phaserDoc = `/**
+ * Direct access to the Phaser engine objects running your game, for anything Sunsprite doesn't
+ * cover itself. Changing these can break Sunsprite features in ways it can't warn you about.
+ */
+`
+export const phaserPropsFields = ``
+export const phaserMembers = `    /** The Phaser scene your game runs in. */
+    readonly scene: any
+
+    /** The running Phaser game instance. */
+    readonly game: any`
+
 export const foreverDeclaration = `/**
  * Primary game loop; runs every frame.
  *
@@ -3671,6 +6318,57 @@ export const waitDeclaration = `/**
  * @returns A promise that resolves once the time has passed.
  */
 declare function wait(seconds: number): Promise<void>`
+
+export const loadDeclaration = `/**
+ * Loads an image or sound from a URL and gives it a name to use as a \`src\`. Put \`await\` in
+ * front of load, and the whole line above where you use it, so the file is ready before
+ * it's needed:
+ *
+ * \`\`\`js
+ * await load('queen', '/library/images/cards/card_clubs_Q.png')
+ * const card = new Sprite({ src: 'queen' })
+ * \`\`\`
+ *
+ * A URL ending in .mp3, .ogg, .wav or .m4a (or .aac, .opus, .flac or .webm) is loaded as a
+ * sound, anything else as an image. If a URL doesn't end in its file type, say which it is:
+ *
+ * \`\`\`js
+ * await load('theme', 'https://example.com/audio?id=42', 'sound')
+ * const music = new Sound({ src: 'theme', loop: true })
+ * \`\`\`
+ *
+ * Without \`await\`, the file loads in the background while the rest of the script continues. This
+ * can be useful for reducing load times at the beginning of the game, but should only be done if
+ * the file isn't actually used in the game yet while it's still loading.
+ * @param key The name to use for the file. Must be different from your project's file names.
+ * @param url The URL of the image or sound.
+ * @param type Whether the file is an \`'image'\` or a \`'sound'\`. Only needed when the URL doesn't end in its file type.
+ * @returns A promise that resolves once loading has finished.
+ */
+declare function load(key: string, url: string, type?: 'image' | 'sound'): Promise<void>
+
+/**
+ * Loads several images and sounds from URLs at once and gives each a name to use as a \`src\`.
+ * Put \`await\` in front of load near the top of your script so they're all ready before they're needed:
+ *
+ * \`\`\`js
+ * await load({
+ *     'queen': '/library/images/cards/card_clubs_Q.png',
+ *     'shuffle': 'https://example.com/sounds/shuffle.mp3'
+ * })
+ * const card = new Sprite({ src: 'queen' })
+ * \`\`\`
+ *
+ * Each URL is loaded as a sound if it ends in a sound file type like .mp3, and as an image
+ * otherwise. To load one whose URL doesn't end in its file type, use \`load(key, url, type)\` for it.
+ *
+ * Without \`await\`, the files load in the background while the rest of the script continues. This
+ * can be useful for reducing load times at the beginning of the game, but should only be done if
+ * the files aren't actually used in the game yet while they're still loading.
+ * @param files An object whose keys are the names to use for the files, and whose values are their URLs. Names must be different from your project's file names.
+ * @returns A promise that resolves once all of the files have finished loading.
+ */
+declare function load(files: Record<string, string>): Promise<void>`
 
 export const keyPressedDeclaration = `/**
  * Returns true if the specified key is currently pressed. Will repeatedly be true while the key is held.
@@ -4063,6 +6761,63 @@ export const alignableScreenSpaceDeclaration = `declare type AlignableScreenSpac
     set centerLeft(centerLeft: Vector2Like)
 
     /** Position at the vertical center of the right edge of this object, relative to the screen. */
+    get centerRight(): Vector2
+    set centerRight(centerRight: Vector2Like)
+}`
+
+export const alignableWorldSpaceDeclaration = `/** A UI object's positioning data in world coordinates: see its worldSpace. */
+declare type AlignableWorldSpace = {
+    /** Horizontal world position of whatever's under this object on the screen. */
+    x: number
+
+    /** Vertical world position of whatever's under this object on the screen. */
+    y: number
+
+    /** World position of whatever's under this object on the screen. */
+    get position(): Vector2
+    set position(position: Vector2Like)
+
+    /** World x coordinate at the left edge of this object. */
+    left: number
+
+    /** World x coordinate at the right edge of this object. */
+    right: number
+
+    /** World y coordinate at the top edge of this object. */
+    top: number
+
+    /** World y coordinate at the bottom edge of this object. */
+    bottom: number
+
+    /** World position at the top left corner of this object. */
+    get topLeft(): Vector2
+    set topLeft(topLeft: Vector2Like)
+
+    /** World position at the top edge in the horizontal center of this object. */
+    get topCenter(): Vector2
+    set topCenter(topCenter: Vector2Like)
+
+    /** World position at the top right corner of this object. */
+    get topRight(): Vector2
+    set topRight(topRight: Vector2Like)
+
+    /** World position at the bottom left corner of this object. */
+    get bottomLeft(): Vector2
+    set bottomLeft(bottomLeft: Vector2Like)
+
+    /** World position at the bottom edge in the horizontal center of this object. */
+    get bottomCenter(): Vector2
+    set bottomCenter(bottomCenter: Vector2Like)
+
+    /** World position at the bottom right corner of this object. */
+    get bottomRight(): Vector2
+    set bottomRight(bottomRight: Vector2Like)
+
+    /** World position at the vertical center of the left edge of this object. */
+    get centerLeft(): Vector2
+    set centerLeft(centerLeft: Vector2Like)
+
+    /** World position at the vertical center of the right edge of this object. */
     get centerRight(): Vector2
     set centerRight(centerRight: Vector2Like)
 }`
