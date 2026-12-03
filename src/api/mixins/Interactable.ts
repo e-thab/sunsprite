@@ -1,4 +1,4 @@
-import { clock, paused, getGamePoint, scene, PointerEvents } from "@api/core"
+import { clock, paused, getGamePoint, scene, PointerEvents, camera, mouse } from "@api/core"
 import type { MouseInputAction, Optional, PointerAction, ReferenceObject, ScrollAction } from "@api/types"
 import type { Class } from "@mixins/shared"
 
@@ -95,6 +95,11 @@ export function Interactable<Base extends Class<{x: number, y: number}>>(base: B
          */
         _fromPhaserPoint(x: number, y: number): { x: number, y: number } {
             return getGamePoint({ x, y })
+        }
+
+        /** The Phaser camera this object is drawn by. mixins/ScreenSpaced.ts overrides it for UI objects. */
+        _camera(): Phaser.Cameras.Scene2D.Camera {
+            return camera._cam
         }
 
         _initInteractable(props?: InteractableProps) {
@@ -514,6 +519,24 @@ export function Interactable<Base extends Class<{x: number, y: number}>>(base: B
             this._draggable = draggable
             this._updateInteractive()
             // scene.input.setDraggable(this._refObj, draggable)
+        }
+
+        /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+        get mouseOver(): boolean {
+            const obj = this._refObj
+            if (!obj || !obj.visible || !mouse?.isOnScreen) return false
+
+            const pointer = mouse._pointer
+            const world = this._camera().getWorldPoint(pointer.x, pointer.y)
+            // Into the object's local (unscaled, unrotated) space, as Phaser's own hit test does,
+            // so rotation, scale, flip, origin, and parent containers are all accounted for
+            const local = obj.getWorldTransformMatrix().applyInverse(world.x, world.y)
+            const x = local.x + obj.displayOriginX
+            const y = local.y + obj.displayOriginY
+
+            // Respect a custom hit area if input is enabled and one was set
+            if (obj.input?.hitArea) return obj.input.hitAreaCallback(obj.input.hitArea, x, y, obj)
+            return x >= 0 && y >= 0 && x < obj.width && y < obj.height
         }
 
         /** Set this object's hover cursor back to the default pointer. */

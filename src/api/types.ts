@@ -8,7 +8,14 @@ export type Action = (...args: any[]) => void
 export type Predicate = (...args: any[]) => boolean
 export type Returnable<T> = T | (() => T)
 export type Optional<T> = T | undefined | null
-export type Printable = { toString(): string | undefined }
+/**
+ * Anything that can be shown as text, except functions: every value but null and
+ * undefined has a toString(), so without `call?: never` a function would count too
+ * (e.g. print(getScore) with the () forgotten, or a Label text getter with no return).
+ */
+export type Printable = { toString(): string; call?: never }
+/** A value that can be shown as text: a string, number, or boolean. null and undefined show as "null" and "undefined". */
+export type TextValue = string | number | boolean | null | undefined
 
 /**
  * A running smoothDamp or smoothFollow. `await` it to wait until it finishes, or call `stop()` to end it early.

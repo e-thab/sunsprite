@@ -1,5 +1,4 @@
 import { ScreenSpaced, _drawOnUiCamera } from "./mixins"
-import type { Returnable } from "@api/types"
 import type { Vector2, Vector2Like } from "@api/Vector2"
 import Sprite from "./Sprite"
 import Label from "./Label"
@@ -58,7 +57,7 @@ export class UILine extends Line {
     get pointA(): Vector2 {
         return super.pointA
     }
-    set pointA(pointA: Returnable<Vector2Like>) {
+    set pointA(pointA: Vector2Like) {
         super.pointA = pointA
     }
 
@@ -66,7 +65,7 @@ export class UILine extends Line {
     get pointB(): Vector2 {
         return super.pointB
     }
-    set pointB(pointB: Returnable<Vector2Like>) {
+    set pointB(pointB: Vector2Like) {
         super.pointB = pointB
     }
 }

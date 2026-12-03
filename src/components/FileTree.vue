@@ -103,7 +103,8 @@ function onFileSelect(event: CustomEvent<{ originalEvent?: Event }>, item?: Tree
 // selects it, which recolors the row via the shared treeSelectionStore
 // v-model even though nothing should visually "select" a folder. select and
 // toggle are separate custom-event dispatches, so preventDefault here only
-// cancels the select half; toggling still works.
+// cancels the select half; toggling still works. Also keeps an in-flight
+// upload's placeholder row from being selected.
 function preventFolderSelect(event: Event) {
 	event.preventDefault()
 }
@@ -230,6 +231,21 @@ function buildNode(node: TreeNode, parentId: string | null): TreeItem {
 			onSelect: onFileSelect,
 		}
 	}
+	if (node.kind === 'pendingUpload') {
+		// Placeholder for an upload still in flight (see fileStore.uploadImage),
+		// under the name it'll be stored as. Nothing to open, drag, rename or
+		// delete yet — it's swapped for the real row once the upload lands, or
+		// just disappears if it fails.
+		return {
+			label: node.name,
+			kind: 'pendingUpload',
+			id: node.id,
+			parentId,
+			fileKind: node.fileKind,
+			typeLabel: uploadFileTypeForExtension(splitFileName(node.name).extension)?.label,
+			onSelect: preventFolderSelect,
+		}
+	}
 	if (node.kind === 'text') {
 		return {
 			label: node.name,
@@ -283,6 +299,7 @@ function visibleFileIds(): string[] {
 	const ids: string[] = []
 	const add = (list: TreeItem[]) => {
 		for (const item of list) {
+			if (item.kind === 'pendingUpload') continue
 			if (item.kind !== 'folder') ids.push(item.id)
 			else if (expandedFolderIds.value.includes(item.id)) add(item.children ?? [])
 		}
@@ -718,6 +735,10 @@ async function switchScriptType(item: TreeItem, type: ScriptFileType) {
 }
 
 function folderMenuItems(folderId: string | null): DropdownMenuItem[] {
+	// Every entry here adds something, and a read-only project (someone
+	// else's — see fileStore's readOnly) can't take anything new.
+	if (fileStore.readOnly) return []
+
 	const items: DropdownMenuItem[] = [
 		newScriptItem(folderId),
 		{ label: 'New text file', icon: 'tabler:file-plus', onSelect: () => addTextFile(folderId) },
@@ -755,6 +776,10 @@ function itemMenuItems(item: TreeItem): DropdownMenuItem[][] {
 	} else if ((item.kind === 'image' || isLinkItem(item)) && item.path) {
 		primary.push({ label: 'Copy image URL', icon: 'tabler:copy-filled', onSelect: () => copyFileUrl(item.path) })
 	}
+	// Read-only keeps only what doesn't change the project: running,
+	// previewing and copying URLs above. No type switch, rename or delete.
+	if (fileStore.readOnly) return primary.length > 0 ? [primary] : []
+
 	if (item.kind === 'script') {
 		const typeItem = scriptTypeItem(item)
 		if (typeItem) primary.push(typeItem)
@@ -776,6 +801,13 @@ function itemMenuItems(item: TreeItem): DropdownMenuItem[][] {
 	}
 
 	return groups
+}
+
+// Only ever false in a read-only project, for a row whose every action would
+// change it (a folder, a text file) — its menu button and right-click menu are
+// left out rather than opening onto nothing.
+function hasItemActions(item: TreeItem): boolean {
+	return itemMenuItems(item).some((group) => group.length > 0)
 }
 
 // Right-clicking anywhere on a row opens itemMenuItems at the cursor via the
@@ -1191,6 +1223,9 @@ const draggedNodes = ref<DraggedNode[] | null>(null)
 const dropTarget = ref<DropTarget | null>(null)
 
 function isDraggable(item: TreeItem): boolean {
+	// Dragging either moves a row (a write) or drops its name into the code
+	// editor (which is read-only too), so there's nothing for it to do.
+	if (fileStore.readOnly) return false
 	return item.kind === 'folder' || item.kind === 'script' || item.kind === 'image' || item.kind === 'audio' || isLinkItem(item) || item.kind === 'text'
 }
 
@@ -1306,6 +1341,10 @@ function onDragStart(event: DragEvent, item: TreeItem) {
 }
 
 function onDragOverTree(event: DragEvent) {
+	// Library drops add a link — not something a read-only project takes.
+	// Left un-prevented, so the browser shows its no-drop cursor.
+	if (fileStore.readOnly) return
+
 	const dragged = draggedNodes.value
 	const fromLibrary = isLibraryDrag(event)
 	// Only rows dragged from this tree, or assets from the Library, are
@@ -1406,14 +1445,17 @@ async function addLibraryDrop(paths: string, folderId: string | null) {
 
 			<div>Files</div>
 
-			<UDropdownMenu :items="folderMenuItems(null)" style="flex: 0 1 auto;">
+			<UDropdownMenu v-if="!fileStore.readOnly" :items="folderMenuItems(null)" style="flex: 0 1 auto;">
 				<UTooltip text="Add..." ignore-non-keyboard-focus>
 					<UButton icon="tabler:plus" variant="ghost" color="neutral" size="xs" />
 				</UTooltip>
 			</UDropdownMenu>
+			<!-- Still balances the reset button/spacer on the left, so "Files"
+			     stays centered without the add button. -->
+			<div v-else class="spacer"></div>
 		</div>
 
-		<UContextMenu :items="folderMenuItems(null)">
+		<UContextMenu :items="folderMenuItems(null)" :disabled="fileStore.readOnly">
 			<div
 				class="file-tree"
 				:class="{ 'drop-target-root': dropTarget?.folderId === null }"
@@ -1439,13 +1481,14 @@ async function addLibraryDrop(paths: string, folderId: string | null) {
 					class="file-tree"
 				>
 					<template #item-leading="{ item, expanded }">
-						<img v-if="item.thumbnail" :src="item.thumbnail" :title="item.typeLabel" class="thumbnail-icon" alt="" />
+						<UIcon v-if="item.kind === 'pendingUpload'" name="tabler:loader-2" :title="item.typeLabel" class="leading-icon pending-upload-spinner" />
+						<img v-else-if="item.thumbnail" :src="item.thumbnail" :title="item.typeLabel" class="thumbnail-icon" alt="" />
 						<UIcon v-else-if="item.icon" :name="item.icon" :title="item.typeLabel" class="leading-icon" :class="itemStateClass(item)" />
 						<UIcon v-else-if="item.kind === 'folder' || item.children?.length" :name="expanded ? 'tabler:folder-open-filled' : 'tabler:folder-filled'" class="leading-icon" />
 					</template>
 
 					<template #item-label="{ item }">
-						<UContextMenu :items="itemMenuItems(item)" :content="{ onCloseAutoFocus: preventCloseAutoFocus }">
+						<UContextMenu :items="itemMenuItems(item)" :disabled="item.kind === 'pendingUpload' || !hasItemActions(item)" :content="{ onCloseAutoFocus: preventCloseAutoFocus }">
 							<div
 								class="tree-row-dnd"
 								:ref="(el) => setRowDndRef(item, el)"
@@ -1485,13 +1528,15 @@ async function addLibraryDrop(paths: string, folderId: string | null) {
 							     item's current name in commitRename. -->
 							<span v-if="fileExtension(item)" class="rename-extension">.{{ fileExtension(item) }}</span>
 						</div>
+						<span v-else-if="item.kind === 'pendingUpload'" class="pending-upload-label">{{ item.label }}</span>
 						<template v-else>
 							<span :class="itemStateClass(item)">{{ item.label }}<span v-if="fileStore.isDirty(scriptName(item))" class="dirty-marker">*</span></span>
 						</template>
 					</template>
 
 					<template #item-trailing="{ item }">
-						<template v-if="renamingItemId !== item.id">
+						<span v-if="item.kind === 'pendingUpload'" class="item-size">Uploading…</span>
+						<template v-else-if="renamingItemId !== item.id">
 							<!-- A folder's own size is an aggregate over its
 							     contents (see buildNode/folderSizeBytes), not
 							     something intrinsic to the folder row itself —
@@ -1540,7 +1585,7 @@ async function addLibraryDrop(paths: string, folderId: string | null) {
 								</template>
 							</UPopover>
 							<span v-else class="item-size" :title="`${(item.size ?? 0).toLocaleString()} bytes`">{{ formatBytes(item.size ?? 0) }}</span>
-							<div class="item-actions" @contextmenu="forwardRowContextMenu($event, item)">
+							<div v-if="hasItemActions(item)" class="item-actions" @contextmenu="forwardRowContextMenu($event, item)">
 								<UDropdownMenu
 									:items="itemMenuItems(item)"
 									:open="actionsMenuOpenKey === rowKey(item)"
@@ -1645,6 +1690,20 @@ async function addLibraryDrop(paths: string, folderId: string | null) {
 	width: 1.25rem;
 	height: 1.25rem;
 	flex-shrink: 0;
+}
+
+.pending-upload-spinner {
+	color: var(--theme-text-muted);
+	animation: pending-upload-spin 1s linear infinite;
+}
+
+@keyframes pending-upload-spin {
+	to { transform: rotate(360deg); }
+}
+
+.pending-upload-label {
+	color: var(--theme-text-muted);
+	font-style: italic;
 }
 
 /* Absolutely positioned against the tree-item link's own `position:

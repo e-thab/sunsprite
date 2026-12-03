@@ -5,6 +5,9 @@ import { useAuthStore } from "./authStore";
 import { generateSlug } from "@/utils/slugWords";
 import { latestApiVersion } from "@/api/versions";
 import { forgetEditorState } from "./editorStateStore";
+import { functionErrorMessage } from "@/utils/functionErrorMessage";
+import { MAX_PROJECT_NAME_LENGTH } from "../../supabase/functions/_shared/projectLimits.ts";
+import { MAX_ACCOUNT_SIZE } from "../../supabase/functions/_shared/uploadLimits.ts";
 export type ProjectRecord = {
     id: string
     name: string
@@ -44,12 +47,9 @@ export { MAX_ACCOUNT_SIZE as ACCOUNT_STORAGE_QUOTA_BYTES } from "../../supabase/
 
 const MAX_SLUG_ATTEMPTS = 32
 
-// A generous cap, not a technical constraint — see MAX_FILE_NAME_LENGTH in
-// fileTypes.ts for the equivalent on scripts/folders/images/text files.
-// Kept as its own constant rather than shared with that one: same current
-// value, but an unrelated data model (Supabase `projects`, not the file
-// tree), free to diverge later.
-export const MAX_PROJECT_NAME_LENGTH = 40
+// Lives beside the edge functions (duplicate-project names a project too), so
+// both sides enforce the same number. See that file for what it caps.
+export { MAX_PROJECT_NAME_LENGTH }
 
 export const useProjectStore = defineStore('projects', () => {
     const projects = ref<ProjectRecord[]>([])
@@ -184,6 +184,40 @@ export const useProjectStore = defineStore('projects', () => {
         throw new Error('Failed to generate a unique project URL. Please try again.')
     }
 
+    /**
+     * Bytes this account can still store, across every project it owns —
+     * fetched fresh, since this is asked right before a write rather than to
+     * draw a list. Only ever a preview: duplicate-project (and the upload
+     * functions) enforce the real limit themselves.
+     */
+    async function remainingAccountStorage(): Promise<number> {
+        await fetchProjects()
+        await fetchStorageUsage()
+        let used = 0
+        for (const usage of storageByProject.value.values()) used += usage.textBytes + usage.imageBytes + usage.soundBytes
+        return Math.max(0, MAX_ACCOUNT_SIZE - used)
+    }
+
+    /**
+     * Copies a project the user can read (their own, or anyone's public one)
+     * into a new project of their own named `name`, files and all. Done
+     * server-side by the duplicate-project edge function, which copies
+     * uploaded files inside R2, checks the storage limits first, and cleans up
+     * after itself if anything fails partway. Resolves to the new project's slug.
+     */
+    async function duplicateProject(sourceProjectId: string, name: string): Promise<string> {
+        if (name.length > MAX_PROJECT_NAME_LENGTH) throw new Error(`Project names can't be longer than ${MAX_PROJECT_NAME_LENGTH} characters.`)
+
+        const { data, error } = await supabase.functions.invoke('duplicate-project', {
+            body: { sourceProjectId, name },
+        })
+        if (error) throw new Error(await functionErrorMessage(error))
+
+        // The list (NavBar's recent projects, ProjectsView) picks the new one
+        // up on its next fetch; nothing here needs it sooner.
+        return data.slug as string
+    }
+
     async function renameProject(id: string, name: string) {
         if (name.length > MAX_PROJECT_NAME_LENGTH) throw new Error(`Project names can't be longer than ${MAX_PROJECT_NAME_LENGTH} characters.`)
 
@@ -218,5 +252,5 @@ export const useProjectStore = defineStore('projects', () => {
         if (project) project.apiVersion = version
     }
 
-    return { projects, loading, storageByProject, fetchProjects, fetchStorageUsage, createProject, renameProject, deleteProject, setPublic, setApiVersion }
+    return { projects, loading, storageByProject, fetchProjects, fetchStorageUsage, remainingAccountStorage, createProject, duplicateProject, renameProject, deleteProject, setPublic, setApiVersion }
 })

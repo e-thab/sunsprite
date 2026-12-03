@@ -286,7 +286,9 @@ const items: TreeItem[] = [
 						<UTooltip text="Copy path">
 							<UButton icon="tabler:copy-filled" variant="soft" color="neutral" size="xs" @click.stop="copyPath(item.path)" />
 						</UTooltip>
-						<UTooltip v-if="item.thumbnail || item.sound" text="Add to project">
+						<!-- Not offered for someone else's read-only project (see
+						     fileStore's readOnly): adding a link is a change. -->
+						<UTooltip v-if="(item.thumbnail || item.sound) && !fileStore.readOnly" text="Add to project">
 							<UButton icon="tabler:arrow-bar-up" variant="subtle" color="primary" size="xs" @click.stop="addToProject(item.path, item.label ?? '')" />
 						</UTooltip>
 					</div>

@@ -34,11 +34,13 @@ const status = ref<'loading' | 'ready' | 'not-found' | 'error'>('loading')
 const errorMessage = ref('')
 const creatorUsername = ref<string | null>(null)
 const updatedAt = ref<string | null>(null)
+const isOwner = ref(false)
 
 async function load(slug: string) {
   status.value = 'loading'
   creatorUsername.value = null
   updatedAt.value = null
+  isOwner.value = false
 
   // Needed before the owner-vs-everyone-else branch below can trust
   // authStore.user — this route has no requiresAuth (guests must reach it),
@@ -82,7 +84,8 @@ async function load(slug: string) {
   // — no need to round-trip for it. Anyone else only ever reaches this line
   // for a project that's public (a private one already hit 'not-found'
   // above), which is exactly the case get_public_creator_username permits.
-  if (authStore.user?.id === data.owner_id) {
+  isOwner.value = authStore.user?.id === data.owner_id
+  if (isOwner.value) {
     creatorUsername.value = authStore.username
   } else {
     const { data: username } = await supabase.rpc('get_public_creator_username', { creator_id: data.owner_id })
@@ -90,7 +93,11 @@ async function load(slug: string) {
   }
 
   try {
-    await fileStore.loadProject(data.id)
+    // Read-only for anyone but the owner, as in ProjectEditorView: among
+    // other things that's what keeps loadProject from trying to seed an empty
+    // project it has no right to write to, and what puts NavBar's Duplicate
+    // button on this page.
+    await fileStore.loadProject(data.id, { readOnly: !isOwner.value })
     runGame()
     status.value = 'ready'
   } catch (err) {
@@ -140,10 +147,23 @@ onBeforeUnmount(() => {
   <div class="play-view" :class="{ 'play-view--fullscreen': fullscreenStore.fullscreen }">
     <template v-if="status === 'ready'">
       <div v-if="!fullscreenStore.fullscreen" class="play-info">
-        <h1 class="play-title">{{ fileStore.projectName }}</h1>
-        <div class="play-meta">
-          <span v-if="creatorUsername">by {{ creatorUsername }}</span>
-          <span v-if="updatedAt">Last updated {{ formatDate(updatedAt) }}</span>
+        <div class="play-heading">
+          <div>
+            <h1 class="play-title">{{ fileStore.projectName }}</h1>
+            <div class="play-meta">
+              <span v-if="creatorUsername">by {{ creatorUsername }}</span>
+              <span v-if="updatedAt">Last updated {{ formatDate(updatedAt) }}</span>
+            </div>
+          </div>
+
+          <!-- The same project in the editor: editable for its owner,
+               read-only (with Duplicate, once signed in) for everyone else. -->
+          <UButton
+            :icon="isOwner ? 'tabler:pencil-filled' : 'tabler:code'"
+            variant="soft"
+            :label="isOwner ? 'Edit' : 'View code'"
+            @click="() => { router.push(`/edit/${props.slug}`) }"
+          />
         </div>
       </div>
 
@@ -218,6 +238,13 @@ onBeforeUnmount(() => {
   max-width: 960px;
   padding: 2em 1.5em 0;
   color: var(--theme-text);
+}
+
+.play-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1em;
 }
 
 .play-title {

@@ -85,6 +85,15 @@ const editorOptions = computed<EditorOptions>(() => ({
   // Monaco's default leaves this to the theme, and standalone themes can't
   // turn it on. See semanticHighlighting.ts.
   'semanticHighlighting.enabled': true,
+  // Someone else's public project (see fileStore's readOnly). Monaco's own
+  // read-only mode still allows selecting, copying, find and go-to, and shows
+  // this message when someone tries to type.
+  readOnly: fileStore.readOnly,
+  readOnlyMessage: {
+    value: authStore.isAuthenticated
+      ? "This project belongs to someone else. Use **Duplicate** in the top bar to make a copy you can edit."
+      : "This project belongs to someone else. Sign in to duplicate it into a copy you can edit.",
+  },
 }))
 
 // Define a Monaco theme for every app palette, sourced from the same
@@ -952,7 +961,7 @@ function syncAutosaveTimer() {
 	autosaveTimer = null
 
 	const { autosave, autosaveIntervalMinutes } = projectSettingsStore.settings
-	if (!autosave || autosaveIntervalMinutes <= 0) return
+	if (!autosave || autosaveIntervalMinutes <= 0 || fileStore.readOnly) return
 
 	autosaveTimer = setInterval(() => {
 		// Nothing dirty means nothing to write — worth checking rather than
@@ -1164,7 +1173,14 @@ onBeforeUnmount(() => projectAssetsLibDisposable.dispose())
 		     instead of re-clicking them — e.g. re-running the script from the
 		     play button below (see releaseButtonFocus). -->
 		<div id="editor-bar" class="panel-bar" @click="releaseButtonFocus">
-			<div class="save-group">
+			<!-- Someone else's project: nothing here can be saved or reverted,
+			     so the save controls give way to a label saying so. -->
+			<div v-if="fileStore.readOnly" class="save-group">
+				<UTooltip text="This project belongs to someone else, so it can't be changed here.">
+					<UBadge icon="tabler:eye" color="neutral" variant="subtle" size="sm">Read only</UBadge>
+				</UTooltip>
+			</div>
+			<div v-else class="save-group">
 				<!-- The tooltip carries the save time whenever there is one, so
 				     the timestamp is still reachable in the narrow-pane case
 				     where the label itself has dropped it. -->

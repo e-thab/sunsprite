@@ -80,9 +80,12 @@ export const useApiVersionStore = defineStore('apiVersion', () => {
         // module scope: this store is imported by hostBridge.ts (and so by
         // the sandbox path), and pulling the project/file stores in eagerly
         // would drag Supabase into that graph for no reason.
+        //
+        // A read-only project (someone else's, see fileStore's readOnly)
+        // switches for this session only, like 'dev' does.
         const fileStore = useFileStore()
         const projectStore = useProjectStore()
-        if (fileStore.projectId && version !== DEV_VERSION) {
+        if (fileStore.projectId && !fileStore.readOnly && version !== DEV_VERSION) {
             projectStore.setApiVersion(fileStore.projectId, version).catch((err) => {
                 console.error('Failed to save API version selection', err)
             })

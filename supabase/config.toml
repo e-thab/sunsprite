@@ -445,3 +445,9 @@ entrypoint = "./functions/r2-confirm-upload/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/r2-confirm-upload/*.html" ]
+
+[functions.duplicate-project]
+enabled = true
+verify_jwt = false
+import_map = "./functions/duplicate-project/deno.json"
+entrypoint = "./functions/duplicate-project/index.ts"

@@ -142,7 +142,11 @@ interface Smoothing extends Promise<void> {
 /** Names of T's properties that hold a number or Vector2, used by smoothDamp and smoothFollow */
 type SmoothableKey<T> = { [K in keyof T]: T[K] extends number | Vector2 ? K : never }[keyof T]
 
-type Printable = { toString(): string }
+/** Anything that can be shown as text: a string, number, object, and so on, but not a function. */
+type Printable = { toString(): string; call?: never }
+
+/** A value that can be shown as text: a string, number, or boolean. null and undefined show as "null" and "undefined". */
+type TextValue = string | number | boolean | null | undefined
 
 type Optional<T> = T | undefined | null
 

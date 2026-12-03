@@ -379,7 +379,7 @@ const GRAMMAR_RESTRICTION_CODES = new Set([
     1108,  // "A 'return' statement can only be used within a function body."
     1155,  // "'const' declarations must be initialized."
     1163,  // "A 'yield' expression is only allowed in a generator body."
-    2300,  // "Duplicate identifier '...'." (e.g. two parameters with the same name)
+    2300,  // "Duplicate identifier '...'." — only on some declarations, see isDuplicateDeclarationError
     2410,  // "The 'with' statement is not supported."
     2451,  // "Cannot redeclare block-scoped variable '...'."
     2703,  // "The operand of a 'delete' operator must be a property reference."
@@ -423,12 +423,58 @@ function checkGrammarRestrictions(source: string, label: string): void {
 
     const program = ts.createProgram([label], compilerOptions, host)
     const diagnostic = program.getSemanticDiagnostics(sourceFile)
-        .find((d) => GRAMMAR_RESTRICTION_CODES.has(d.code))
+        .find((d) => GRAMMAR_RESTRICTION_CODES.has(d.code) && (d.code !== 2300 || isDuplicateDeclarationError(d, sourceFile)))
     if (!diagnostic || diagnostic.start === undefined || !diagnostic.file) return
 
     const { line } = diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start)
     const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')
     throw withLocation(new SyntaxError(message), { script: label, line: line + 1 })
+}
+
+/**
+ * Whether a 2300 "Duplicate identifier" diagnostic is one V8 also rejects.
+ * TS raises 2300 for more than real duplicate declarations; in a .js file it
+ * also treats top-level `obj.prop = value` assignments as declaring `prop`,
+ * so `label.text = 'a'` followed by `label.text = () => 'b'` reports
+ * `text` as a duplicate (a property, then a method) in a script that runs
+ * fine. Duplicate public class members (two getters, or a field and a method)
+ * are flagged too, and are just as legal.
+ *
+ * So it's an allowlist of the cases V8 rejects: the flagged name is the name
+ * of a parameter or destructured binding (`function f(a, a)`), a variable,
+ * function or class declaration (`class K {}; class K {}`, or `var h` with
+ * `function h` in a module), or a #private class member. Anything else is
+ * skipped; if V8 does reject it after all, the import still fails, just
+ * without the line number this check exists to add.
+ */
+function isDuplicateDeclarationError(diagnostic: ts.Diagnostic, sourceFile: ts.SourceFile): boolean {
+    if (diagnostic.start === undefined) return false
+    const node = innermostNodeAt(sourceFile, diagnostic.start)
+    if (!node) return false
+    if (ts.isPrivateIdentifier(node)) return true
+    if (!ts.isIdentifier(node)) return false
+
+    const parent = node.parent
+    return (
+        ts.isParameter(parent) ||
+        ts.isBindingElement(parent) ||
+        ts.isVariableDeclaration(parent) ||
+        ts.isFunctionDeclaration(parent) ||
+        ts.isClassDeclaration(parent)
+    ) && parent.name === node
+}
+
+/** The deepest node whose text (leading trivia excluded) contains `position`. */
+function innermostNodeAt(sourceFile: ts.SourceFile, position: number): ts.Node | undefined {
+    let found: ts.Node | undefined
+    const visit = (node: ts.Node) => {
+        if (node.getStart(sourceFile) <= position && position < node.getEnd()) {
+            found = node
+            ts.forEachChild(node, visit)
+        }
+    }
+    ts.forEachChild(sourceFile, visit)
+    return found
 }
 
 // Matches a Chrome/V8-style stack frame line, e.g. `    at foo (main.js:12:3)`

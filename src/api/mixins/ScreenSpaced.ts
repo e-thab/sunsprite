@@ -49,6 +49,7 @@ export function ScreenSpaced<Base extends Class<
         goToScreen(x: number, y: number): void
         goToScreen(other: Vector2Like, anchor?: AnchorPoint): void
         _fromPhaserPoint(x: number, y: number): { x: number, y: number }
+        _camera(): Phaser.Cameras.Scene2D.Camera
     }
 >>(base: Base) {
     return class ScreenSpaced extends base {
@@ -173,6 +174,11 @@ export function ScreenSpaced<Base extends Class<
         /** The UI camera's Phaser coordinates are screen pixels from the top left, y down. */
         _fromPhaserPoint(x: number, y: number): { x: number, y: number } {
             return new Vector2(x - uiCamera.width / 2, -(y - uiCamera.height / 2))
+        }
+
+        /** UI objects are drawn by the UI camera, not the main one. */
+        _camera(): Phaser.Cameras.Scene2D.Camera {
+            return uiCamera
         }
     }
 }
