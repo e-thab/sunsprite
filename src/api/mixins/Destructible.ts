@@ -28,8 +28,13 @@ export function Destructible<Base extends Class>(base: Base) {
         destroy() {
             // Stop pinning (Positionable/Sizable/Alignable) from updating a destroyed object
             if ('unpin' in this && typeof this.unpin === 'function') this.unpin()
+            // Callback for mixins that need to react to destruction, currently only used in Viewable
+            if ('_unregister' in this && typeof this._unregister === 'function') this._unregister()
             this._refObj?.destroy()
             this._isDestroyed = true
         }
     }
 }
+
+/** Instance type of any object that has the Destructible mixin applied */
+export type Destructible = InstanceType<ReturnType<typeof Destructible>>

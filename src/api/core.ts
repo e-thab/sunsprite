@@ -10,6 +10,11 @@ import { Mouse, unwrap } from '@api/types'
 import { atan2, cos, sin, tan, deg2rad, rad2deg, clamp, smoothStep } from '@api/utility'
 import { runEntryModule, locateError, resetLoopGuard } from '@api/moduleRunner'
 import { watch, unwatch, clearWatchCards } from '@/sandbox/watch'
+import { mixer, setClientVolume, setClientMute } from '@api/Mixer'
+import { after, clearControls, every, forever, repeat, repeatUntil, repeatWhile, runControls, wait, when } from '@api/control'
+import { UI } from '@api/UI'
+import { Anchor } from '@mixins/Alignable'
+import { resetAllViewables } from '@mixins/Viewable'
 
 import Output from '@/sandbox/output'
 import Warning from '@api/Warning'
@@ -17,7 +22,6 @@ import Random from '@api/Random'
 import Files from '@api/Files'
 import PhaserRef from '@api/PhaserRef'
 import Colors from '@api/Colors'
-import { Anchor } from '@mixins/Alignable'
 import Timer from '@api/Timer'
 import Clock from '@api/Clock'
 import Camera from '@api/Camera'
@@ -30,10 +34,7 @@ import Label from '@api/Label'
 import Line from '@api/Line'
 import HLine from '@api/HLine'
 import VLine from '@api/VLine'
-import { UI } from '@api/UI'
 import Sound from '@api/Sound'
-import { mixer, setClientVolume, setClientMute } from '@api/Mixer'
-import { after, clearControls, every, forever, repeat, repeatUntil, repeatWhile, runControls, wait, when } from '@api/control'
 
 export const VERSION = '1.0'
 
@@ -1264,11 +1265,12 @@ export async function runUserCode(code: string, entryName: string, theme?: Theme
 
 	_crash = false
 	clearControls()
+	resetAllViewables()
 	resizeReactors = []
 	pinReactors.clear()
 	allTimers = []
 	autoSmooths = []
-
+	
 	_keyPressActions.clear()
 	_keyHoldActions.clear()
 	_keyReleaseActions.clear()
