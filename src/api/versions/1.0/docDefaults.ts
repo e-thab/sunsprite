@@ -13,5 +13,25 @@ export const docDefaults: Record<string, Record<string, string>> = {
         "blendMode": "`'normal'`",
         "width": "the image's width (`32` with no src)",
         "height": "the image's height (`32` with no src)"
+    },
+    "Label": {
+        "alignH": "`'center'`",
+        "alignV": "`'center'`"
+    },
+    "UISprite": {
+        "src": "`undefined`",
+        "tintMode": "`'multiply'`",
+        "tint": "`'#ffffff'`",
+        "tintTopLeft": "`'#ffffff'`",
+        "tintTopRight": "`'#ffffff'`",
+        "tintBottomLeft": "`'#ffffff'`",
+        "tintBottomRight": "`'#ffffff'`",
+        "blendMode": "`'normal'`",
+        "width": "the image's width (`32` with no src)",
+        "height": "the image's height (`32` with no src)"
+    },
+    "UILabel": {
+        "alignH": "`'center'`",
+        "alignV": "`'center'`"
     }
 }
