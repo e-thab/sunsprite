@@ -13,6 +13,7 @@ function getTopFreeLayer(exclude?: Viewable): number {
 
     let max = -Infinity
     for (const viewable of allViewables) {
+        console.log(`checking ${viewable}`)
         if (viewable !== exclude && viewable.layer > max) max = viewable.layer
     }
     return max === Math.ceil(max) ? max + 1 : Math.ceil(max)
@@ -147,22 +148,26 @@ export function Viewable<Base extends Class>(base: Base) {
         /**
          * Send this object to the layer above another object, placing this object in front of `other`.
          * Layer will be rounded up to the nearest integer, e.g. if `other.layer` is 2.3, using
-         * `this.sendToLayerAbove` will place this object on layer 3.
+         * `this.sendToLayerAbove(other)` will place this object on layer 3.
          */
         sendToLayerAbove(other: Viewable) {
             this.layer = other.layer === Math.ceil(other.layer) ? other.layer + 1 : Math.ceil(other.layer)
         }
-        /** Send this object to the layer below another object, placing this object behind `other`. */
+        /**
+         * Send this object to the layer below another object, placing this object behind `other`.
+         * Layer will be rounded down to the nearest integer, e.g. if `other.layer` is 2.7, using
+         * `this.sendToLayerBelow(other)` will place this object on layer 2.
+         */
         sendToLayerBelow(other: Viewable) {
-            this.layer = Number.isFinite(other.layer) ? other.layer - 1 : 0
+            this.layer = other.layer === Math.floor(other.layer) ? other.layer - 1 : Math.floor(other.layer)
         }
         /**
-         * Send this object to the topmost layer between two other objects. `back` is the object that will
-         * show behind this one, `front` is the object that will show in front.
+         * Send this object to a layer between two other objects. `back` is the object that will
+         * show behind this one, `front` is the object that will show in front. The layer this object
+         * ends up on is the midpoint between the two layers. e.g. if `back.layer` is 0 and `front.layer`
+         * is 10, this object will be placed on layer 5.
          * 
-         * If `back` and `front` are on adjacent layers, e.g. `back.layer` is 5 and `front.layer`
-         * is 6, objects on all layers 6 and above will be shifted up one to make room. This object will
-         * then be placed on layer 6 as `front` is moved to 7.
+         * If `back` and `front` are on the same layer, ... TODO
          * 
          * **NOTE:** The difference between `back` and `front` only matters when they're both on the same
          * layer. Otherwise, the layers are detected and assigned for you. i.e. when `back` and `front` 
