@@ -107,6 +107,11 @@ export const useProjectSettingsStore = defineStore('projectSettings', () => {
     // debounced write checks this is still the project it was queued for.
     const projectId = ref<string | null>(null)
 
+    // Someone else's public project (see fileStore's readOnly): settings
+    // still apply for this session, so a viewer can turn auto-run off or keep
+    // more output lines, but nothing is written back to a row that isn't theirs.
+    let readOnly = false
+
     // Everything the stored blob contained, including keys this build doesn't
     // know about. Writes merge onto this rather than replacing it, so a
     // setting added by a newer client (the game settings, for instance) isn't
@@ -125,9 +130,10 @@ export const useProjectSettingsStore = defineStore('projectSettings', () => {
      * part of the row it needed anyway, rather than making this issue a second
      * round trip for a column that came back with the first one.
      */
-    function hydrate(id: string | null, raw?: unknown) {
+    function hydrate(id: string | null, raw?: unknown, options: { readOnly?: boolean } = {}) {
         cancelPendingWrite()
         projectId.value = id
+        readOnly = options.readOnly ?? false
 
         const source = id ? raw : readGuestStored()
         storedRaw = (typeof source === 'object' && source !== null) ? { ...source as JsonObject } : {}
@@ -143,12 +149,13 @@ export const useProjectSettingsStore = defineStore('projectSettings', () => {
         if (settings[key] === value) return
         settings[key] = value
         storedRaw[key] = value
-        schedulePersist()
+        if (!readOnly) schedulePersist()
     }
 
     function reset() {
         cancelPendingWrite()
         projectId.value = null
+        readOnly = false
         storedRaw = {}
         Object.assign(settings, PROJECT_SETTINGS_DEFAULTS)
     }

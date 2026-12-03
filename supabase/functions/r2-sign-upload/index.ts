@@ -1,11 +1,7 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
-import { publicUrlFor, signPutUrl } from "../_shared/r2.ts";
+import { publicUrlFor, sanitizeFileName, signPutUrl } from "../_shared/r2.ts";
 import { ALLOWED_CONTENT_TYPES, GLOBAL_R2_SIZE, MAX_ACCOUNT_SIZE, MAX_FILE_SIZE, MAX_PROJECT_SIZE } from "../_shared/uploadLimits.ts";
-
-function sanitizeFileName(name: string): string {
-  return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
-}
 
 export default {
   fetch: withSupabase({ auth: "user" }, async (req, ctx) => {

@@ -22,9 +22,16 @@ const projectSettingsStore = useProjectSettingsStore()
 const status = ref<'loading' | 'ready' | 'not-found' | 'error'>('loading')
 const errorMessage = ref('')
 const resolvedProjectId = ref('')
+const ownerId = ref<string | null>(null)
 
 async function load(slug: string) {
   status.value = 'loading'
+
+  // Before the query, not after: this route has no requiresAuth (guests can
+  // view a public project here), so nothing upstream has waited for the
+  // session to be restored — and querying without it would run as anon,
+  // which can't see the owner's own private project.
+  await authStore.ready
 
   const { data, error } = await supabase
     .from('projects')
@@ -39,21 +46,22 @@ async function load(slug: string) {
   }
 
   if (!data) {
+    // Signed out, this may well be the visitor's own private project, so
+    // offer the way in. Signing in reloads (see the watcher below).
+    if (!authStore.isAuthenticated) authStore.openSignIn()
     status.value = 'not-found'
     return
   }
 
   // RLS already hides a private project from anyone but its owner (the
-  // .maybeSingle() above would have returned null), but a *public* project's
-  // row is readable by any signed-in user — the edit route still isn't
-  // theirs to open, only the play route is. That distinction only exists at
-  // the application layer, since RLS can't tell "read to edit" apart from
-  // "read to play" the same row.
-  await authStore.ready
-  if (data.owner_id !== authStore.user?.id) {
-    status.value = 'not-found'
-    return
-  }
+  // .maybeSingle() above would have returned null), so a row that comes back
+  // for anyone else is a public one. They get it read-only: the editor shows
+  // every file and runs the game, but nothing can be changed or saved (see
+  // fileStore's readOnly). Only the application layer can draw that line —
+  // RLS can't tell "read to edit" apart from "read to view" the same row —
+  // and it's backed by the owner-only write policies regardless.
+  const readOnly = data.owner_id !== authStore.user?.id
+  ownerId.value = data.owner_id
 
   resolvedProjectId.value = data.id
   fileStore.setProjectName(data.name)
@@ -66,10 +74,10 @@ async function load(slug: string) {
   // the project's own values before CodeEditor and OutputPane mount and start
   // acting on them, rather than briefly running on defaults. `settings` came
   // back with the row above, so this costs no extra round trip.
-  projectSettingsStore.hydrate(data.id, data.settings)
+  projectSettingsStore.hydrate(data.id, data.settings, { readOnly })
 
   try {
-    await fileStore.loadProject(data.id)
+    await fileStore.loadProject(data.id, { readOnly })
     status.value = 'ready'
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : 'Failed to load project scripts'
@@ -79,6 +87,16 @@ async function load(slug: string) {
 
 onMounted(() => load(props.slug))
 watch(() => props.slug, (slug) => load(slug))
+
+// Signing in can change what this page should be: a private project that
+// came back not-found may be the new user's own, and a project open read-only
+// may turn out to be theirs. Either way, load it again. An owner who signs
+// out mid-edit is deliberately left alone: reloading would throw away their
+// unsaved changes, and every save fails cleanly on RLS anyway.
+watch(() => authStore.user?.id, (id) => {
+  if (status.value === 'not-found' || (fileStore.readOnly && id && id === ownerId.value)) load(props.slug)
+})
+
 // onBeforeUnmount, not onUnmounted: Vue defers unmounted hooks until after
 // the render flush, by which point the *next* route's setup has already run.
 // Leaving for /sandbox, that meant EditorView's loadGuestProject() filled the
@@ -100,16 +118,18 @@ onBeforeUnmount(() => {
       v-else-if="status === 'not-found'"
       :status-code="404"
       status-message="Project not found"
-      message="This project doesn't exist, or you don't have access to it."
-      back-label="Back to Projects"
-      back-to="/projects"
+      :message="authStore.isAuthenticated
+        ? `This project doesn't exist, or you don't have access to it.`
+        : `This project doesn't exist, or isn't public. If it's yours, sign in to open it.`"
+      :back-label="authStore.isAuthenticated ? 'Back to Projects' : 'Back to Sunsprite'"
+      :back-to="authStore.isAuthenticated ? '/projects' : '/'"
       class="content"
     />
 
     <div v-else class="status-pane">
       <p v-if="status === 'loading'">Loading project&hellip;</p>
       <UAlert v-else color="error" variant="subtle" :description="errorMessage" />
-      <UButton v-if="status !== 'loading'" variant="ghost" @click="() => { router.push('/projects') }">Back to Projects</UButton>
+      <UButton v-if="status !== 'loading'" variant="ghost" @click="() => { router.push(authStore.isAuthenticated ? '/projects' : '/') }">{{ authStore.isAuthenticated ? 'Back to Projects' : 'Back to Sunsprite' }}</UButton>
     </div>
   </div>
 </template>

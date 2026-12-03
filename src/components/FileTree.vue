@@ -735,6 +735,10 @@ async function switchScriptType(item: TreeItem, type: ScriptFileType) {
 }
 
 function folderMenuItems(folderId: string | null): DropdownMenuItem[] {
+	// Every entry here adds something, and a read-only project (someone
+	// else's — see fileStore's readOnly) can't take anything new.
+	if (fileStore.readOnly) return []
+
 	const items: DropdownMenuItem[] = [
 		newScriptItem(folderId),
 		{ label: 'New text file', icon: 'tabler:file-plus', onSelect: () => addTextFile(folderId) },
@@ -772,6 +776,10 @@ function itemMenuItems(item: TreeItem): DropdownMenuItem[][] {
 	} else if ((item.kind === 'image' || isLinkItem(item)) && item.path) {
 		primary.push({ label: 'Copy image URL', icon: 'tabler:copy-filled', onSelect: () => copyFileUrl(item.path) })
 	}
+	// Read-only keeps only what doesn't change the project: running,
+	// previewing and copying URLs above. No type switch, rename or delete.
+	if (fileStore.readOnly) return primary.length > 0 ? [primary] : []
+
 	if (item.kind === 'script') {
 		const typeItem = scriptTypeItem(item)
 		if (typeItem) primary.push(typeItem)
@@ -793,6 +801,13 @@ function itemMenuItems(item: TreeItem): DropdownMenuItem[][] {
 	}
 
 	return groups
+}
+
+// Only ever false in a read-only project, for a row whose every action would
+// change it (a folder, a text file) — its menu button and right-click menu are
+// left out rather than opening onto nothing.
+function hasItemActions(item: TreeItem): boolean {
+	return itemMenuItems(item).some((group) => group.length > 0)
 }
 
 // Right-clicking anywhere on a row opens itemMenuItems at the cursor via the
@@ -1208,6 +1223,9 @@ const draggedNodes = ref<DraggedNode[] | null>(null)
 const dropTarget = ref<DropTarget | null>(null)
 
 function isDraggable(item: TreeItem): boolean {
+	// Dragging either moves a row (a write) or drops its name into the code
+	// editor (which is read-only too), so there's nothing for it to do.
+	if (fileStore.readOnly) return false
 	return item.kind === 'folder' || item.kind === 'script' || item.kind === 'image' || item.kind === 'audio' || isLinkItem(item) || item.kind === 'text'
 }
 
@@ -1323,6 +1341,10 @@ function onDragStart(event: DragEvent, item: TreeItem) {
 }
 
 function onDragOverTree(event: DragEvent) {
+	// Library drops add a link — not something a read-only project takes.
+	// Left un-prevented, so the browser shows its no-drop cursor.
+	if (fileStore.readOnly) return
+
 	const dragged = draggedNodes.value
 	const fromLibrary = isLibraryDrag(event)
 	// Only rows dragged from this tree, or assets from the Library, are
@@ -1423,14 +1445,17 @@ async function addLibraryDrop(paths: string, folderId: string | null) {
 
 			<div>Files</div>
 
-			<UDropdownMenu :items="folderMenuItems(null)" style="flex: 0 1 auto;">
+			<UDropdownMenu v-if="!fileStore.readOnly" :items="folderMenuItems(null)" style="flex: 0 1 auto;">
 				<UTooltip text="Add..." ignore-non-keyboard-focus>
 					<UButton icon="tabler:plus" variant="ghost" color="neutral" size="xs" />
 				</UTooltip>
 			</UDropdownMenu>
+			<!-- Still balances the reset button/spacer on the left, so "Files"
+			     stays centered without the add button. -->
+			<div v-else class="spacer"></div>
 		</div>
 
-		<UContextMenu :items="folderMenuItems(null)">
+		<UContextMenu :items="folderMenuItems(null)" :disabled="fileStore.readOnly">
 			<div
 				class="file-tree"
 				:class="{ 'drop-target-root': dropTarget?.folderId === null }"
@@ -1463,7 +1488,7 @@ async function addLibraryDrop(paths: string, folderId: string | null) {
 					</template>
 
 					<template #item-label="{ item }">
-						<UContextMenu :items="itemMenuItems(item)" :disabled="item.kind === 'pendingUpload'" :content="{ onCloseAutoFocus: preventCloseAutoFocus }">
+						<UContextMenu :items="itemMenuItems(item)" :disabled="item.kind === 'pendingUpload' || !hasItemActions(item)" :content="{ onCloseAutoFocus: preventCloseAutoFocus }">
 							<div
 								class="tree-row-dnd"
 								:ref="(el) => setRowDndRef(item, el)"
@@ -1560,7 +1585,7 @@ async function addLibraryDrop(paths: string, folderId: string | null) {
 								</template>
 							</UPopover>
 							<span v-else class="item-size" :title="`${(item.size ?? 0).toLocaleString()} bytes`">{{ formatBytes(item.size ?? 0) }}</span>
-							<div class="item-actions" @contextmenu="forwardRowContextMenu($event, item)">
+							<div v-if="hasItemActions(item)" class="item-actions" @contextmenu="forwardRowContextMenu($event, item)">
 								<UDropdownMenu
 									:items="itemMenuItems(item)"
 									:open="actionsMenuOpenKey === rowKey(item)"

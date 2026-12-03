@@ -32,10 +32,14 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      // No requiresAuth, for the same reason as /play below: a public
+      // project's editor opens read-only for anyone, guests included.
+      // ProjectEditorView decides owner (editable) vs. everyone else
+      // (read-only), and RLS keeps a private project from resolving at all
+      // for anyone but its owner.
       path: '/edit/:slug',
       name: 'edit',
       component: () => import('../views/ProjectEditorView.vue'),
-      meta: { requiresAuth: true },
       props: true,
     },
     {

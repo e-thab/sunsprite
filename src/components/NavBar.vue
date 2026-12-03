@@ -13,6 +13,7 @@ import { useDocsStore } from '@/stores/docsStore';
 import { useDocsSearchStore } from '@/stores/docsSearchStore';
 import { usePageTitle } from '@/composables/usePageTitle';
 import { timeAgo } from '@/utils/timeAgo';
+import { formatBytes } from '@/utils/formatBytes';
 import SignInModal from './SignInModal.vue';
 import SignUpModal from './SignUpModal.vue';
 import DocsSearchModal from './docs/DocsSearchModal.vue';
@@ -143,6 +144,57 @@ async function onCreateProject() {
     }
 }
 
+// Covers the storage pre-check as well as the copy itself, so the button
+// can't be pressed twice while either is in flight.
+const duplicating = ref(false)
+
+const COPY_SUFFIX = ' (copy)'
+
+/**
+ * Copies the open read-only project (someone else's public one) into the
+ * user's own projects, then opens the copy. Storage is checked before the
+ * name is asked for, so nobody types a name only to be told it won't fit;
+ * duplicate-project re-checks it for real either way.
+ */
+async function onDuplicateProject() {
+    const sourceId = fileStore.projectId
+    if (!sourceId || duplicating.value) return
+
+    duplicating.value = true
+    try {
+        const needed = fileStore.projectSizeBytes()
+        // A failed pre-check isn't a reason to refuse: the server's check is
+        // the one that counts, and it explains itself.
+        const remaining = await projectStore.remainingAccountStorage().catch(() => Infinity)
+        if (needed > remaining) {
+            window.alert(`Not enough storage: this project needs ${formatBytes(needed)}, but your account only has ${formatBytes(remaining)} left. Free up some space in your other projects and try again.`)
+            return
+        }
+    } finally {
+        duplicating.value = false
+    }
+
+    const sourceName = fileStore.projectName ?? 'Project'
+    const name = await namePromptStore.prompt({
+        title: 'Duplicate project',
+        description: 'Every file is copied into a new project of your own.',
+        initialValue: sourceName.slice(0, MAX_PROJECT_NAME_LENGTH - COPY_SUFFIX.length) + COPY_SUFFIX,
+        maxLength: MAX_PROJECT_NAME_LENGTH,
+        confirmLabel: 'Duplicate',
+    })
+    if (!name) return
+
+    duplicating.value = true
+    try {
+        const slug = await projectStore.duplicateProject(sourceId, name)
+        router.push(`/edit/${slug}`)
+    } catch (err) {
+        window.alert(err instanceof Error ? err.message : 'Failed to duplicate project')
+    } finally {
+        duplicating.value = false
+    }
+}
+
 const recentProjects = computed(() => projectStore.projects.slice(0, 6))
 
 const projectMenuItems = computed(() => [
@@ -263,7 +315,26 @@ const accountMenuItems: DropdownMenuItem[][] = [
 
         <!-- Try a fieldgroup here -->
         <div v-if="fileStore.projectId && fileStore.projectName" class="project-header">
-            <UTooltip text="Save all files" ignore-non-keyboard-focus>
+            <!-- Someone else's public project: nothing to save. The badge is
+            the editor's own explanation of why nothing can be changed (the
+            play page doesn't need one); Duplicate is the way to a copy that
+            can, on either page, once signed in. -->
+            <template v-if="fileStore.readOnly">
+                <UTooltip v-if="isProjectRoute" :text="authStore.isAuthenticated ? 'This project belongs to someone else. Duplicate it to make changes.' : 'This project belongs to someone else. Sign in to duplicate it.'" ignore-non-keyboard-focus>
+                    <UBadge icon="tabler:eye" color="neutral" variant="subtle" size="sm">Read only</UBadge>
+                </UTooltip>
+                <UTooltip v-if="authStore.isAuthenticated" text="Copy this project into your own projects" ignore-non-keyboard-focus>
+                    <UButton
+                        icon="tabler:copy"
+                        variant="ghost"
+                        size="xs"
+                        color="primary"
+                        :loading="duplicating"
+                        @click="onDuplicateProject"
+                    >Duplicate</UButton>
+                </UTooltip>
+            </template>
+            <UTooltip v-else text="Save all files" ignore-non-keyboard-focus>
                 <UButton
                     icon="tabler:device-floppy-filled"
                     variant="ghost"

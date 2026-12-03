@@ -6,27 +6,10 @@ import { assetKindForName, type AssetKind, DEFAULT_SCRIPT_FILE_TYPE, isFileConte
 import { useProjectSettingsStore } from "./projectSettingsStore";
 import { MAX_PROJECT_SIZE as PROJECT_STORAGE_QUOTA_BYTES } from "../../supabase/functions/_shared/uploadLimits.ts";
 import type { ProjectAsset } from "@/sandbox/protocol";
+import { functionErrorMessage } from "@/utils/functionErrorMessage";
 
 function publicUrlForKey(objectKey: string): string {
     return `${import.meta.env.VITE_R2_PUBLIC_BASE_URL}/${objectKey}`
-}
-
-// supabase-js surfaces a non-2xx Edge Function response as a FunctionsHttpError
-// whose real JSON body (our { error: string } shape) lives on .context, a raw
-// Response — not on .message, which is just a generic "non-2xx" string.
-async function functionErrorMessage(error: unknown): Promise<string> {
-    if (error && typeof error === 'object' && 'context' in error) {
-        const context = (error as { context: unknown }).context
-        if (context instanceof Response) {
-            try {
-                const body = await context.json()
-                if (body?.error) return body.error
-            } catch {
-                // fall through to the generic message below
-            }
-        }
-    }
-    return error instanceof Error ? error.message : 'Request failed'
 }
 
 // The guest sandbox's entire localStorage-backed "project" — folders,
@@ -317,6 +300,19 @@ export const useFileStore = defineStore('files', () => {
     // shown.
     const projectId = ref<string | null>(null)
     const projectName = ref<string | null>(null)
+
+    // Someone else's public project, opened from /edit/:slug (or /play/:slug)
+    // to look at rather than to change. RLS would refuse every write anyway;
+    // this is what keeps the app from attempting them. CodeEditor, FileTree and
+    // AssetLibrary read it to drop their editing controls, saveCode skips the
+    // write, and every create/rename/delete/move below refuses outright, so
+    // nothing that slips past the UI gets as far as a doomed request.
+    const readOnly = ref(false)
+
+    function assertWritable() {
+        if (readOnly.value) throw new Error('This project is read-only. Duplicate it to make changes of your own.')
+    }
+
     const scripts = ref<ScriptRecord[]>([])
     const folders = ref<FolderRecord[]>([])
     const images = ref<ImageRecord[]>([])
@@ -411,6 +407,11 @@ export const useFileStore = defineStore('files', () => {
     }
 
     function saveCode(fileName: string, content: string) {
+        // The editor can't change a read-only project's content in the first
+        // place (CodeEditor sets Monaco readOnly), so there's never anything
+        // here worth reporting — just nothing to write.
+        if (readOnly.value) return
+
         if (getLocalCode(fileName) === content) {
             markClean(fileName)
             return
@@ -604,6 +605,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function createFolder(name: string, parentId: string | null = null): Promise<string> {
+        assertWritable()
         const position = nextPosition(parentId)
 
         if (!projectId.value) {
@@ -625,6 +627,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function renameFolder(id: string, newName: string) {
+        assertWritable()
         const folder = folders.value.find((f) => f.id === id)
         if (!folder) throw new Error('Folder not found')
 
@@ -638,6 +641,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function deleteFolder(id: string) {
+        assertWritable()
         const removedFolderIds = new Set(folderAndDescendantIds(id))
 
         if (projectId.value) {
@@ -658,6 +662,7 @@ export const useFileStore = defineStore('files', () => {
     // Reparent/reorder a script — the drag-drop target's folder (null for
     // project root) and its new position among that folder's other items.
     async function moveScript(id: string, folderId: string | null, position: number) {
+        assertWritable()
         const script = scripts.value.find((s) => s.id === id)
         if (!script) return
 
@@ -672,6 +677,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function moveFolder(id: string, parentId: string | null, position: number) {
+        assertWritable()
         const folder = folders.value.find((f) => f.id === id)
         if (!folder) return
         // Refuse to drop a folder into itself or one of its own descendants
@@ -691,8 +697,11 @@ export const useFileStore = defineStore('files', () => {
 
     // ---- Project (cloud) mode ----
 
-    async function loadProject(id: string) {
+    // `readOnly` is set by whoever resolved the project row, which is the
+    // only place ownership is known (see ProjectEditorView/PlayView).
+    async function loadProject(id: string, options: { readOnly?: boolean } = {}) {
         projectId.value = id
+        readOnly.value = options.readOnly ?? false
         scripts.value = []
         folders.value = []
         images.value = []
@@ -719,7 +728,9 @@ export const useFileStore = defineStore('files', () => {
         if (urlFileError) throw urlFileError
         if (textFileError) throw textFileError
 
-        if (folderRows.length === 0 && scriptRows.length === 0) {
+        // Seeding writes, so it's only for the owner: a public project someone
+        // else has never added a file to just shows up empty.
+        if (folderRows.length === 0 && scriptRows.length === 0 && !readOnly.value) {
             const scriptsFolderId = await createFolder('scripts')
             await createScript(newScriptName(MAIN_SCRIPT_BASE), newProjectMainCode, scriptsFolderId)
         } else {
@@ -769,6 +780,7 @@ export const useFileStore = defineStore('files', () => {
     function exitProject() {
         projectId.value = null
         projectName.value = null
+        readOnly.value = false
         scripts.value = []
         folders.value = []
         images.value = []
@@ -863,6 +875,7 @@ export const useFileStore = defineStore('files', () => {
     // ---- Scripts ----
 
     async function createScript(name: string, content: string = '', folderId: string | null = null) {
+        assertWritable()
         const position = nextPosition(folderId)
 
         if (!projectId.value) {
@@ -889,6 +902,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function renameScript(oldName: string, newName: string) {
+        assertWritable()
         const script = findScript(oldName)
         if (!script) throw new Error(`Script "${oldName}" not found`)
 
@@ -916,6 +930,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function deleteScript(name: string) {
+        assertWritable()
         const script = findScript(name)
         if (!script) return
 
@@ -940,6 +955,7 @@ export const useFileStore = defineStore('files', () => {
     // Images and audio both — the name is from before audio existed, and still
     // matches the table every upload lands in.
     async function uploadImage(file: File, folderId: string | null = null) {
+        assertWritable()
         if (!projectId.value) throw new Error('No active project')
 
         // The stored name always carries the canonical extension for the
@@ -1012,6 +1028,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function renameImage(id: string, newName: string) {
+        assertWritable()
         const image = images.value.find((img) => img.id === id)
         if (!image) throw new Error('Image not found')
 
@@ -1022,6 +1039,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function deleteImage(id: string) {
+        assertWritable()
         const image = images.value.find((img) => img.id === id)
         if (!image) return
 
@@ -1035,6 +1053,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function moveImage(id: string, folderId: string | null, position: number) {
+        assertWritable()
         const image = images.value.find((img) => img.id === id)
         if (!image) return
 
@@ -1092,6 +1111,7 @@ export const useFileStore = defineStore('files', () => {
     // every function here branches on projectId the same way scripts do.
 
     async function addLibraryImage(libraryPath: string, name: string, folderId: string | null = null): Promise<string> {
+        assertWritable()
         const position = nextPosition(folderId)
 
         if (!projectId.value) {
@@ -1118,6 +1138,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function renameLibraryImage(id: string, newName: string) {
+        assertWritable()
         const image = libraryImages.value.find((img) => img.id === id)
         if (!image) throw new Error('Image not found')
 
@@ -1133,6 +1154,7 @@ export const useFileStore = defineStore('files', () => {
     // Only ever removes the link — the Library asset it points at is shared
     // site content, never owned by this project.
     async function removeLibraryImage(id: string) {
+        assertWritable()
         const image = libraryImages.value.find((img) => img.id === id)
         if (!image) return
 
@@ -1146,6 +1168,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function moveLibraryImage(id: string, folderId: string | null, position: number) {
+        assertWritable()
         const image = libraryImages.value.find((img) => img.id === id)
         if (!image) return
 
@@ -1178,6 +1201,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function addUrlFile(url: string, kind: AssetKind, name: string, folderId: string | null = null): Promise<string> {
+        assertWritable()
         const position = nextPosition(folderId)
 
         if (!projectId.value) {
@@ -1198,6 +1222,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function renameUrlFile(id: string, newName: string) {
+        assertWritable()
         const file = urlFiles.value.find((f) => f.id === id)
         if (!file) throw new Error('File not found')
 
@@ -1212,6 +1237,7 @@ export const useFileStore = defineStore('files', () => {
 
     // Only ever removes the link: the file itself belongs to whatever site hosts it.
     async function removeUrlFile(id: string) {
+        assertWritable()
         const file = urlFiles.value.find((f) => f.id === id)
         if (!file) return
 
@@ -1225,6 +1251,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function moveUrlFile(id: string, folderId: string | null, position: number) {
+        assertWritable()
         const file = urlFiles.value.find((f) => f.id === id)
         if (!file) return
 
@@ -1244,6 +1271,7 @@ export const useFileStore = defineStore('files', () => {
     // single insert, same shape as createScript.
 
     async function createTextFile(name: string, content: string = '', folderId: string | null = null) {
+        assertWritable()
         const position = nextPosition(folderId)
 
         if (!projectId.value) {
@@ -1273,6 +1301,7 @@ export const useFileStore = defineStore('files', () => {
     // — but still has to carry renameScript's activeFileName/dirty handling,
     // since a text file (unlike an image) can be the open, edited file.
     async function renameTextFile(id: string, newName: string) {
+        assertWritable()
         const textFile = textFiles.value.find((f) => f.id === id)
         if (!textFile) throw new Error('Text file not found')
 
@@ -1292,6 +1321,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function deleteTextFile(id: string) {
+        assertWritable()
         const textFile = textFiles.value.find((f) => f.id === id)
         if (!textFile) return
 
@@ -1306,6 +1336,7 @@ export const useFileStore = defineStore('files', () => {
     }
 
     async function moveTextFile(id: string, folderId: string | null, position: number) {
+        assertWritable()
         const textFile = textFiles.value.find((f) => f.id === id)
         if (!textFile) return
 
@@ -1334,6 +1365,7 @@ export const useFileStore = defineStore('files', () => {
         entryChangedSinceLastRun,
         projectId,
         projectName,
+        readOnly,
         scripts,
         folders,
         images,
