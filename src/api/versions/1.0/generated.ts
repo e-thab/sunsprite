@@ -455,30 +455,67 @@ export const alignableApi = `    /**
     readonly screenSpace: AlignableScreenSpace
 
     /**
-     * Set world position.
-     * @param x New horizontal world position.
-     * @param y New vertical world position.
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'left'\` or \`'right'\`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'top'\` or \`'bottom'\`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
+
+    /**
+     * Set position (in screen pixels for UI objects).
+     * @param x New horizontal position.
+     * @param y New vertical position.
      */
     goTo(x: number, y: number): void
 
     /**
-     * Set world position.
-     * @param other New world position.
+     * Set position (in screen pixels for UI objects).
+     * @param other New position.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
-     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     * (or 'topLeft'), this object's top left point will be placed at \`other\`'s position.
      */
     goTo(other: Vector2Like, anchor?: AnchorPoint): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param x New horizontal position relative to the screen.
      * @param y New vertical position relative to the screen.
      */
     goToScreen(x: number, y: number): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param other New position relative to the screen.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
@@ -560,15 +597,15 @@ export const positionableApi = `    /** Horizontal position in the world. */
     distanceTo(other: Vector2Like): number
 
     /**
-     * Set world position.
-     * @param position New world position.
+     * Set position (in screen pixels for UI objects).
+     * @param position New position.
      */
     goTo(position: Vector2Like): void
 
     /**
-     * Set world position.
-     * @param x New horizontal world position.
-     * @param y New vertical world position.
+     * Set position (in screen pixels for UI objects).
+     * @param x New horizontal position.
+     * @param y New vertical position.
      */
     goTo(x: number, y: number): void
 
@@ -1210,30 +1247,29 @@ export const spriteMembers = `    /** How long this object has existed, in secon
     distanceTo(other: Vector2Like): number
 
     /**
-     * Set world position.
-     * @param x New horizontal world position.
-     * @param y New vertical world position.
+     * Set position (in screen pixels for UI objects).
+     * @param x New horizontal position.
+     * @param y New vertical position.
      */
     goTo(x: number, y: number): void
 
     /**
-     * Set world position.
-     * @param other New world position.
+     * Set position (in screen pixels for UI objects).
+     * @param other New position.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
-     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     * (or 'topLeft'), this object's top left point will be placed at \`other\`'s position.
      */
     goTo(other: Vector2Like, anchor?: AnchorPoint): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param x New horizontal position relative to the screen.
      * @param y New vertical position relative to the screen.
      */
     goToScreen(x: number, y: number): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param other New position relative to the screen.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
@@ -1363,6 +1399,44 @@ export const spriteMembers = `    /** How long this object has existed, in secon
     /** Position at the vertical center of the right edge of this object. */
     get centerRight(): Vector2
     set centerRight(centerRight: Vector2Like)
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'left'\` or \`'right'\`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'top'\` or \`'bottom'\`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
 
     /**
      * Point this object toward another.
@@ -1695,30 +1769,29 @@ export const rectangleMembers = `    /** How long this object has existed, in se
     distanceTo(other: Vector2Like): number
 
     /**
-     * Set world position.
-     * @param x New horizontal world position.
-     * @param y New vertical world position.
+     * Set position (in screen pixels for UI objects).
+     * @param x New horizontal position.
+     * @param y New vertical position.
      */
     goTo(x: number, y: number): void
 
     /**
-     * Set world position.
-     * @param other New world position.
+     * Set position (in screen pixels for UI objects).
+     * @param other New position.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
-     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     * (or 'topLeft'), this object's top left point will be placed at \`other\`'s position.
      */
     goTo(other: Vector2Like, anchor?: AnchorPoint): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param x New horizontal position relative to the screen.
      * @param y New vertical position relative to the screen.
      */
     goToScreen(x: number, y: number): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param other New position relative to the screen.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
@@ -1842,6 +1915,44 @@ export const rectangleMembers = `    /** How long this object has existed, in se
     /** Position at the vertical center of the right edge of this object. */
     get centerRight(): Vector2
     set centerRight(centerRight: Vector2Like)
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'left'\` or \`'right'\`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'top'\` or \`'bottom'\`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
 
     /**
      * Point this object toward another.
@@ -2109,30 +2220,29 @@ export const circleMembers = `    /** How long this object has existed, in secon
     distanceTo(other: Vector2Like): number
 
     /**
-     * Set world position.
-     * @param x New horizontal world position.
-     * @param y New vertical world position.
+     * Set position (in screen pixels for UI objects).
+     * @param x New horizontal position.
+     * @param y New vertical position.
      */
     goTo(x: number, y: number): void
 
     /**
-     * Set world position.
-     * @param other New world position.
+     * Set position (in screen pixels for UI objects).
+     * @param other New position.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
-     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     * (or 'topLeft'), this object's top left point will be placed at \`other\`'s position.
      */
     goTo(other: Vector2Like, anchor?: AnchorPoint): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param x New horizontal position relative to the screen.
      * @param y New vertical position relative to the screen.
      */
     goToScreen(x: number, y: number): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param other New position relative to the screen.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
@@ -2262,6 +2372,44 @@ export const circleMembers = `    /** How long this object has existed, in secon
     /** Position at the vertical center of the right edge of this object. */
     get centerRight(): Vector2
     set centerRight(centerRight: Vector2Like)
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'left'\` or \`'right'\`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'top'\` or \`'bottom'\`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
 
     /**
      * Point this object toward another.
@@ -2548,30 +2696,29 @@ export const labelMembers = `    /** How long this object has existed, in second
     distanceTo(other: Vector2Like): number
 
     /**
-     * Set world position.
-     * @param x New horizontal world position.
-     * @param y New vertical world position.
+     * Set position (in screen pixels for UI objects).
+     * @param x New horizontal position.
+     * @param y New vertical position.
      */
     goTo(x: number, y: number): void
 
     /**
-     * Set world position.
-     * @param other New world position.
+     * Set position (in screen pixels for UI objects).
+     * @param other New position.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
-     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     * (or 'topLeft'), this object's top left point will be placed at \`other\`'s position.
      */
     goTo(other: Vector2Like, anchor?: AnchorPoint): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param x New horizontal position relative to the screen.
      * @param y New vertical position relative to the screen.
      */
     goToScreen(x: number, y: number): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param other New position relative to the screen.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
@@ -2695,6 +2842,44 @@ export const labelMembers = `    /** How long this object has existed, in second
     /** Position at the vertical center of the right edge of this object. */
     get centerRight(): Vector2
     set centerRight(centerRight: Vector2Like)
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'left'\` or \`'right'\`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'top'\` or \`'bottom'\`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
 
     /**
      * Point this object toward another.
@@ -3492,6 +3677,44 @@ export const uiSpriteMembers = `    /** How long this object has existed, in sec
     set centerRight(centerRight: Vector2Like)
 
     /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'left'\` or \`'right'\`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'top'\` or \`'bottom'\`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -3976,6 +4199,44 @@ export const uiLabelMembers = `    /** How long this object has existed, in seco
     set centerRight(centerRight: Vector2Like)
 
     /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'left'\` or \`'right'\`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'top'\` or \`'bottom'\`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -4412,6 +4673,44 @@ export const uiCircleMembers = `    /** How long this object has existed, in sec
     set centerRight(centerRight: Vector2Like)
 
     /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'left'\` or \`'right'\`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'top'\` or \`'bottom'\`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -4826,6 +5125,44 @@ export const uiRectangleMembers = `    /** How long this object has existed, in 
     /** Position at the vertical center of the right edge of this object. */
     get centerRight(): Vector2
     set centerRight(centerRight: Vector2Like)
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'left'\` or \`'right'\`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param side The side to align, either \`'top'\` or \`'bottom'\`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting \`bottom\`, \`left\`, etc. directly resizes the object instead.)
+     *
+     * \`\`\`js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * \`\`\`
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
 
     /**
      * Point this object toward another.

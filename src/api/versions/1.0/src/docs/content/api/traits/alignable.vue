@@ -13,7 +13,7 @@ export default {}
 
 	<DocSection id="content-1">
 		<p>Adds edge and corner handles to an object: each of its four edges as a single coordinate, and each of its corner and edge-center points as a Vector2. All of them are settable as well as readable, so moving an object by its right edge or its top left corner takes one assignment. Alignable also replaces the goTo() Positionable declares, adding an anchor argument that picks which of those points lands on the given position.</p>
-		<p>For a rotated object, edges and corners belong to its axis-aligned bounding box: left is the x of its leftmost point, topLeft is (left, top), and so on. Setting an edge resizes the object by the smallest change to its own width and height that puts the edge there, keeping the opposite edge in place.</p>
+		<p>For a rotated object, edges and corners belong to its axis-aligned bounding box: left is the x of its leftmost point, topLeft is (left, top), and so on. Setting an edge resizes the object by the smallest change to its own width and height that puts the edge there, keeping the opposite edge in place. To move an object by an edge or point without resizing it, use align().</p>
 	</DocSection>
 
 	<DocProperties>
@@ -33,8 +33,11 @@ export default {}
 	</DocProperties>
 
 	<DocMethods>
-		<DocMethod signature="goTo(x: number, y: number): void">Set world position from separate x and y values.</DocMethod>
-		<DocMethod signature="goTo(other: Vector2Like, anchor?: AnchorPoint): void">Set world position from a Vector2-like object. The anchor picks which of this object's own points is placed there — with 'topleft' (or 'topLeft'; either casing is accepted), its top left corner lands on the given position.</DocMethod>
+		<DocMethod signature="goTo(x: number, y: number): void">Set position from separate x and y values (in screen pixels for UI objects).</DocMethod>
+		<DocMethod signature="goTo(other: Vector2Like, anchor?: AnchorPoint): void">Set position from a Vector2-like object (in screen pixels for UI objects). The anchor picks which of this object's own points is placed there — with 'topleft' (or 'topLeft'; either casing is accepted), its top left corner lands on the given position.</DocMethod>
+		<DocMethod signature="align(side: 'left' | 'right', x: number): void">Move this object so its left or right edge is at x, without resizing it. Its vertical position stays the same. Setting left or right directly resizes the object instead.</DocMethod>
+		<DocMethod signature="align(side: 'top' | 'bottom', y: number): void">Move this object so its top or bottom edge is at y, without resizing it. Its horizontal position stays the same. Setting top or bottom directly resizes the object instead.</DocMethod>
+		<DocMethod signature="align(anchor: AnchorPoint, point: Vector2Like): void">Move this object so one of its anchor points lands on the given position, without resizing it. The same as goTo(point, anchor).</DocMethod>
 		<DocMethod signature="pin(): void">Keep this object in place and the same size on the screen as the camera moves and zooms. Good for something that only needs to stick to the screen for a while; for UI that always stays on the screen, use a <DocLink to="api/classes/ui" /> object instead.</DocMethod>
 		<DocMethod signature="unpin(): void">Stop keeping this object in place on the screen. It stays where it is, at its current size, in the world.</DocMethod>
 	</DocMethods>

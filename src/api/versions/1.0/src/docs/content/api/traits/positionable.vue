@@ -30,8 +30,8 @@ export default {}
 	<DocMethods>
 		<DocMethod signature="distanceTo(x: number, y: number): number">The distance from this object to a point given as separate x and y values.</DocMethod>
 		<DocMethod signature="distanceTo(other: Vector2Like): number">The distance from this object to another position.</DocMethod>
-		<DocMethod signature="goTo(x: number, y: number): void">Set world position from separate x and y values.</DocMethod>
-		<DocMethod signature="goTo(position: Vector2Like): void">Set world position from a Vector2-like object.</DocMethod>
+		<DocMethod signature="goTo(x: number, y: number): void">Set position from separate x and y values (in screen pixels for UI objects).</DocMethod>
+		<DocMethod signature="goTo(position: Vector2Like): void">Set position from a Vector2-like object (in screen pixels for UI objects).</DocMethod>
 		<DocMethod signature="goToRandom(): void">Set position to a random point within the current visible screen area.</DocMethod>
 		<DocMethod signature="pin(): void">Keep this object in place on the screen, wherever it is right now, as the camera moves.</DocMethod>
 		<DocMethod signature="unpin(): void">Stop keeping this object in place on the screen. It stays where it is in the world.</DocMethod>

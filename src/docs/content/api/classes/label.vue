@@ -56,6 +56,7 @@ export default {}
 		<DocProperty name="visible" type="boolean" from="api/traits/viewable">Whether this object is currently visible.</DocProperty>
 		<DocProperty name="draggable" type="boolean" from="api/traits/interactable">Whether this object can be dragged with the mouse.</DocProperty>
 		<DocProperty name="cursor" type="Cursor" from="api/traits/interactable">The cursor shown when the mouse is over this object.</DocProperty>
+		<DocProperty name="mouseOver" type="boolean" from="api/traits/interactable" readonly>Whether the cursor is currently hovering over this object, even if another object is on top of it. Works whether or not this object has any mouse actions registered.</DocProperty>
 		<DocProperty name="age" type="number" from="api/traits/timeable" readonly>How long this object has existed, in seconds (not including paused time).</DocProperty>
 		<DocProperty name="ageMs" type="number" from="api/traits/timeable" readonly>How long this object has existed, in milliseconds (not including paused time).</DocProperty>
 		<DocProperty name="isDestroyed" type="boolean" from="api/traits/destructible">Whether this object has been destroyed.</DocProperty>
@@ -65,8 +66,11 @@ export default {}
 		<DocMethod signature="distanceTo(x: number, y: number): number" from="api/traits/positionable">The distance from this object to a point given as separate x and y values.</DocMethod>
 		<DocMethod signature="distanceTo(other: Vector2Like): number" from="api/traits/positionable">The distance from this object to another position.</DocMethod>
 		<DocMethod signature="goToRandom(): void" from="api/traits/positionable">Set position to a random point within the current visible screen area.</DocMethod>
-		<DocMethod signature="goTo(x: number, y: number): void" from="api/traits/alignable">Set world position from separate x and y values.</DocMethod>
-		<DocMethod signature="goTo(other: Vector2Like, anchor?: AnchorPoint): void" from="api/traits/alignable">Set world position from a Vector2-like object. The anchor picks which of this object's own points is placed there — with 'topleft' (or 'topLeft'; either casing is accepted), its top left corner lands on the given position.</DocMethod>
+		<DocMethod signature="goTo(x: number, y: number): void" from="api/traits/alignable">Set position from separate x and y values (in screen pixels for UI objects).</DocMethod>
+		<DocMethod signature="goTo(other: Vector2Like, anchor?: AnchorPoint): void" from="api/traits/alignable">Set position from a Vector2-like object (in screen pixels for UI objects). The anchor picks which of this object's own points is placed there — with 'topleft' (or 'topLeft'; either casing is accepted), its top left corner lands on the given position.</DocMethod>
+		<DocMethod signature="align(side: 'left' | 'right', x: number): void" from="api/traits/alignable">Move this object so its left or right edge is at x, without resizing it. Its vertical position stays the same. Setting left or right directly resizes the object instead.</DocMethod>
+		<DocMethod signature="align(side: 'top' | 'bottom', y: number): void" from="api/traits/alignable">Move this object so its top or bottom edge is at y, without resizing it. Its horizontal position stays the same. Setting top or bottom directly resizes the object instead.</DocMethod>
+		<DocMethod signature="align(anchor: AnchorPoint, point: Vector2Like): void" from="api/traits/alignable">Move this object so one of its anchor points lands on the given position, without resizing it. The same as goTo(point, anchor).</DocMethod>
 		<DocMethod signature="show(): void" from="api/traits/viewable">Show this object.</DocMethod>
 		<DocMethod signature="hide(): void" from="api/traits/viewable">Hide this object.</DocMethod>
 		<DocMethod signature="onMouse(actions: MouseInputAction): void" from="api/traits/interactable">Register several mouse handlers at once, as an object whose keys are mouse event names and whose values are the functions to run.</DocMethod>
