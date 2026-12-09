@@ -87,6 +87,11 @@ function unwatchModel(model: monaco.editor.ITextModel) {
 	const pending = markerTimers.get(model)
 	if (pending) clearTimeout(pending)
 	markerTimers.delete(model)
+
+	// Markers are keyed by URI and outlive a file:/// model (see
+	// CodeEditor's disposeModelEntry), so they'd otherwise sit on whatever
+	// model next takes this URI until its first refresh replaces them.
+	monaco.editor.setModelMarkers(model, MARKER_OWNER, [])
 }
 
 let installed = false
