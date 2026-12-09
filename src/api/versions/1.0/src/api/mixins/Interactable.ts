@@ -539,6 +539,11 @@ export function Interactable<Base extends Class<{x: number, y: number}>>(base: B
             return x >= 0 && y >= 0 && x < obj.width && y < obj.height
         }
 
+        /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+        get mouseDown(): boolean {
+            return !!mouse?.anyButtonDown && this.mouseOver
+        }
+
         /** Set this object's hover cursor back to the default pointer. */
         resetCursor() {
             this.cursor = 'default'

@@ -56,6 +56,7 @@ export default {}
 		<DocProperty name="draggable" type="boolean" from="api/traits/interactable">Whether this object can be dragged with the mouse.</DocProperty>
 		<DocProperty name="cursor" type="Cursor" from="api/traits/interactable">The cursor shown when the mouse is over this object.</DocProperty>
 		<DocProperty name="mouseOver" type="boolean" from="api/traits/interactable" readonly>Whether the cursor is currently hovering over this object, even if another object is on top of it. Works whether or not this object has any mouse actions registered.</DocProperty>
+		<DocProperty name="mouseDown" type="boolean" from="api/traits/interactable" readonly>Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. Works whether or not this object has any mouse actions registered.</DocProperty>
 		<DocProperty name="age" type="number" from="api/traits/timeable" readonly>How long this object has existed, in seconds (not including paused time).</DocProperty>
 		<DocProperty name="ageMs" type="number" from="api/traits/timeable" readonly>How long this object has existed, in milliseconds (not including paused time).</DocProperty>
 		<DocProperty name="isDestroyed" type="boolean" from="api/traits/destructible">Whether this object has been destroyed.</DocProperty>

@@ -19,6 +19,7 @@ export default {}
 		<DocProperty name="draggable" type="boolean">Whether this object can be dragged with the mouse.</DocProperty>
 		<DocProperty name="cursor" type="Cursor">The cursor shown when the mouse is over this object.</DocProperty>
 		<DocProperty name="mouseOver" type="boolean" readonly>Whether the cursor is currently hovering over this object, even if another object is on top of it. Works whether or not this object has any mouse actions registered.</DocProperty>
+		<DocProperty name="mouseDown" type="boolean" readonly>Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. Works whether or not this object has any mouse actions registered.</DocProperty>
 	</DocProperties>
 
 	<DocMethods>

@@ -944,6 +944,9 @@ export const interactableApi = `    /** The cursor shown when the mouse is over 
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
 
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void`
 
@@ -1521,6 +1524,9 @@ export const spriteMembers = `    /** How long this object has existed, in secon
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
 
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
 
@@ -2037,6 +2043,9 @@ export const rectangleMembers = `    /** How long this object has existed, in se
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
 
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
 
@@ -2493,6 +2502,9 @@ export const circleMembers = `    /** How long this object has existed, in secon
 
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
+
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
@@ -2963,6 +2975,9 @@ export const labelMembers = `    /** How long this object has existed, in second
 
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
+
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
@@ -3797,6 +3812,9 @@ export const uiSpriteMembers = `    /** How long this object has existed, in sec
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
 
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
 
@@ -4319,6 +4337,9 @@ export const uiLabelMembers = `    /** How long this object has existed, in seco
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
 
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
 
@@ -4793,6 +4814,9 @@ export const uiCircleMembers = `    /** How long this object has existed, in sec
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
 
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
 
@@ -5246,6 +5270,9 @@ export const uiRectangleMembers = `    /** How long this object has existed, in 
 
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
+
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void

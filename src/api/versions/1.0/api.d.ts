@@ -1010,6 +1010,9 @@ export declare class Sprite {
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
 
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
 
@@ -1531,6 +1534,9 @@ export declare class Rectangle {
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
 
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
 
@@ -1992,6 +1998,9 @@ export declare class Circle {
 
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
+
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
@@ -2467,6 +2476,9 @@ export declare class Label {
 
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
+
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
@@ -3317,6 +3329,9 @@ export declare class UISprite {
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
 
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
 
@@ -3841,6 +3856,9 @@ export declare class UILabel {
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
 
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
 
@@ -4317,6 +4335,9 @@ export declare class UICircle {
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
 
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
+
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
 
@@ -4772,6 +4793,9 @@ export declare class UIRectangle {
 
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
+
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
