@@ -292,12 +292,12 @@ domain. Internal target="_blank" links (e.g. DocsPanel's "open full docs")
 use a relative href and never match [href^="http"], so they're excluded
 without needing a condition of their own.
 */
-a[target="_blank"][href^="http"]:not([href*="sunsprite.dev"]):not(:has(img))::after {
+/* a[target="_blank"][href^="http"]:not([href*="sunsprite.dev"]):not(:has(img))::after {
   content: " \2197";
   font-size: 0.7em;
   vertical-align: super;
   margin-left: -2px;
-}
+} */
 
 /* @media (hover: hover) {
   a:hover {
