@@ -493,6 +493,52 @@ export const alignableApi = `    /**
     align(anchor: AnchorPoint, point: Vector2Like): void
 
     /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * \`\`\`
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.right - other.left\`
+     * rather than \`other.width\`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.top - other.bottom\`
+     * rather than \`other.height\`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
+
+    /**
      * Set position (in screen pixels for UI objects).
      * @param x New horizontal position.
      * @param y New vertical position.
@@ -1442,6 +1488,52 @@ export const spriteMembers = `    /** How long this object has existed, in secon
     align(anchor: AnchorPoint, point: Vector2Like): void
 
     /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * \`\`\`
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.right - other.left\`
+     * rather than \`other.width\`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.top - other.bottom\`
+     * rather than \`other.height\`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -1961,6 +2053,52 @@ export const rectangleMembers = `    /** How long this object has existed, in se
     align(anchor: AnchorPoint, point: Vector2Like): void
 
     /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * \`\`\`
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.right - other.left\`
+     * rather than \`other.width\`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.top - other.bottom\`
+     * rather than \`other.height\`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -2419,6 +2557,52 @@ export const circleMembers = `    /** How long this object has existed, in secon
      * @param point The point/vector the anchor point should match
      */
     align(anchor: AnchorPoint, point: Vector2Like): void
+
+    /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * \`\`\`
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.right - other.left\`
+     * rather than \`other.width\`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.top - other.bottom\`
+     * rather than \`other.height\`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
 
     /**
      * Point this object toward another.
@@ -2892,6 +3076,52 @@ export const labelMembers = `    /** How long this object has existed, in second
      * @param point The point/vector the anchor point should match
      */
     align(anchor: AnchorPoint, point: Vector2Like): void
+
+    /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * \`\`\`
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.right - other.left\`
+     * rather than \`other.width\`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.top - other.bottom\`
+     * rather than \`other.height\`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
 
     /**
      * Point this object toward another.
@@ -3730,6 +3960,52 @@ export const uiSpriteMembers = `    /** How long this object has existed, in sec
     align(anchor: AnchorPoint, point: Vector2Like): void
 
     /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * \`\`\`
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.right - other.left\`
+     * rather than \`other.width\`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.top - other.bottom\`
+     * rather than \`other.height\`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -4255,6 +4531,52 @@ export const uiLabelMembers = `    /** How long this object has existed, in seco
     align(anchor: AnchorPoint, point: Vector2Like): void
 
     /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * \`\`\`
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.right - other.left\`
+     * rather than \`other.width\`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.top - other.bottom\`
+     * rather than \`other.height\`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -4732,6 +5054,52 @@ export const uiCircleMembers = `    /** How long this object has existed, in sec
     align(anchor: AnchorPoint, point: Vector2Like): void
 
     /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * \`\`\`
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.right - other.left\`
+     * rather than \`other.width\`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.top - other.bottom\`
+     * rather than \`other.height\`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -5187,6 +5555,52 @@ export const uiRectangleMembers = `    /** How long this object has existed, in 
      * @param point The point/vector the anchor point should match
      */
     align(anchor: AnchorPoint, point: Vector2Like): void
+
+    /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * \`\`\`
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.right - other.left\`
+     * rather than \`other.width\`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * \`\`\`js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * \`\`\`
+     *
+     * To match a rotated object's bounding box, pass \`other.top - other.bottom\`
+     * rather than \`other.height\`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
 
     /**
      * Point this object toward another.

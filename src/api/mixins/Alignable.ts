@@ -673,6 +673,88 @@ export function Alignable<Base extends Class<{
         }
 
         /**
+         * Resize this object to the largest size that fits inside a width and height, keeping its
+         * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+         * the object.
+         *
+         * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+         *
+         * ```js
+         * // Starting from a 600x300 sprite:
+         * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+         * sprite.fitTo(rect)                          // as big as fits inside rect
+         * ```
+         *
+         * @param size The width and height to fit inside
+         */
+        fitTo(size: { width: number, height: number }) {
+            if (typeof size?.width !== 'number' || typeof size?.height !== 'number') {
+                throw new Error(`fitTo(...) needs a width and a height, like fitTo({ width: 100, height: 50 })`)
+            }
+
+            // Bounding boxes rather than width/height, so it still fits if either object is rotated
+            const [halfWidth, halfHeight] = this._halfBounds()
+            const [fitHalfWidth, fitHalfHeight] = (size as Partial<Alignable>)._halfBounds?.()
+                ?? [size.width / 2, size.height / 2]
+
+            // Whichever dimension runs out of room first
+            this._resizeBy(Math.min(fitHalfWidth / halfWidth, fitHalfHeight / halfHeight))
+        }
+
+        /**
+         * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+         * This doesn't move the object. If it's rotated, the width is its bounding box's.
+         *
+         * ```js
+         * // Starting from a 600x300 sprite:
+         * sprite.fitToWidth(200)   // 200x100
+         * ```
+         *
+         * To match a rotated object's bounding box, pass `other.right - other.left`
+         * rather than `other.width`.
+         *
+         * @param width The width to resize to
+         */
+        fitToWidth(width: number) {
+            if (typeof width !== 'number') {
+                throw new Error(`fitToWidth(...) needs a number, like fitToWidth(100)`)
+            }
+            this._resizeBy(width / (this._halfBounds()[0] * 2))
+        }
+
+        /**
+         * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+         * This doesn't move the object. If it's rotated, the height is its bounding box's.
+         *
+         * ```js
+         * // Starting from a 600x300 sprite:
+         * sprite.fitToHeight(200)   // 400x200
+         * ```
+         *
+         * To match a rotated object's bounding box, pass `other.top - other.bottom`
+         * rather than `other.height`.
+         *
+         * @param height The height to resize to
+         */
+        fitToHeight(height: number) {
+            if (typeof height !== 'number') {
+                throw new Error(`fitToHeight(...) needs a number, like fitToHeight(100)`)
+            }
+            this._resizeBy(height / (this._halfBounds()[1] * 2))
+        }
+
+        /** Multiply this object's width and height by the same factor. */
+        _resizeBy(factor: number) {
+            // An object with no size can't be scaled up to fit (factor is Infinity or NaN)
+            if (!Number.isFinite(factor)) return
+
+            // Both are read first, since Circle's height setter also sets its width
+            const { width, height } = this
+            this.width = width * factor
+            this.height = height * factor
+        }
+
+        /**
          * Set position (in screen pixels for UI objects).
          * @param x New horizontal position.
          * @param y New vertical position.

@@ -129,8 +129,6 @@ export function Sizable<Base extends Class>(base: Base) {
             pinReactors.delete(this._syncPinnedScale)
         }
 
-        // TODO: fitInside(?): XI setSize logic, fit this shape within another shape, preserving aspect
-
         _updateScale() {
             // if (this._refObj) this._refObj.scale.set(this._scale)
             if (this._refObj) this._refObj.scale = this._scale
