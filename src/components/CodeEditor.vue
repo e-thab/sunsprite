@@ -635,6 +635,32 @@ function clearWarningHighlights() {
 	activeWarnings.length = 0
 }
 
+// The one way a script model gets torn down. Monaco's marker service keys
+// markers by URI, not by model, and only forgets a disposed model's markers
+// for in-memory URIs — ours are file:///<name> — so any runtime warning left
+// on a model would reappear on the next model created at that same URI (the
+// same-named script in another project, or a new file reusing a deleted one's
+// name). The model's warning/error bookkeeping goes too, since a later run's
+// clear-down would otherwise call deltaDecorations on a disposed model, which
+// throws.
+function disposeModelEntry(name: string) {
+	const entry = modelEntries.get(name)
+	if (!entry) return
+	const model = entry.model
+
+	if (currentErrorDecoration?.model === model) clearErrorDecoration()
+
+	for (let i = activeWarnings.length - 1; i >= 0; i--) {
+		if (activeWarnings[i]!.model === model) activeWarnings.splice(i, 1)
+	}
+	warningWatchers.get(model)?.dispose()
+	warningWatchers.delete(model)
+	monaco.editor.setModelMarkers(model, RUNTIME_MARKER_OWNER, [])
+
+	model.dispose()
+	modelEntries.delete(name)
+}
+
 /**
  * Highlights the line a runtime error/warning was thrown on, in whichever
  * script it happened in — called from EditorView when the user clicks a
@@ -788,8 +814,7 @@ watch(
 
 			const current = fileStore.scripts.find((s) => s.id === entry.recordId) ?? fileStore.textFiles.find((f) => f.id === entry.recordId)
 			if (!current) {
-				entry.model.dispose()
-				modelEntries.delete(name)
+				disposeModelEntry(name)
 				continue
 			}
 			if (current.name !== name) {
@@ -801,8 +826,7 @@ watch(
 				const viewState = wasActive ? editor?.saveViewState() : null
 				const language = entry.isText ? TEXT_MONACO_LANGUAGE : scriptTypeForFile(current.name).monacoLanguage
 				const renamed = monaco.editor.createModel(entry.model.getValue(), language, monaco.Uri.parse('file:///' + current.name))
-				entry.model.dispose()
-				modelEntries.delete(name)
+				disposeModelEntry(name)
 				modelEntries.set(current.name, { model: renamed, recordId: entry.recordId, isText: entry.isText })
 				if (wasActive && editor) {
 					editor.setModel(renamed)
@@ -819,8 +843,7 @@ watch(
 watch(() => fileStore.projectId, () => {
 	for (const [name, entry] of [...modelEntries]) {
 		if (!entry.recordId) continue
-		entry.model.dispose()
-		modelEntries.delete(name)
+		disposeModelEntry(name)
 	}
 })
 
@@ -828,11 +851,8 @@ onBeforeUnmount(() => {
 	fileStore.registerSaveAllHandler(null)
 	if (autosaveTimer) clearInterval(autosaveTimer)
 	if (autoRunTimer) clearTimeout(autoRunTimer)
+	for (const name of [...modelEntries.keys()]) disposeModelEntry(name)
 	errorDecorationWatcher?.dispose()
-	for (const disposable of warningWatchers.values()) disposable.dispose()
-	warningWatchers.clear()
-	for (const entry of modelEntries.values()) entry.model.dispose()
-	modelEntries.clear()
 })
 
 function getCode(): string {

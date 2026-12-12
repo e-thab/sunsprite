@@ -71,6 +71,12 @@ export function anchorOffsets(anchor: AnchorPoint): readonly [number, number] {
     return offsets
 }
 
+/** Whether a value names one of the nine anchor points, in any casing. */
+export function isAnchorPoint(value: unknown): value is AnchorPoint {
+    return typeof value === 'string'
+        && Object.prototype.hasOwnProperty.call(ANCHOR_OFFSETS, value.toLowerCase())
+}
+
 /**
  * How to view an object's position from another space (e.g. a world object's position as
  * screen pixels): toX/toY convert one axis from the object's own space to the other,
@@ -598,17 +604,176 @@ export function Alignable<Base extends Class<{
         }
 
         /**
-         * Set world position.
-         * @param x New horizontal world position.
-         * @param y New vertical world position.
+         * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+         * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+         *
+         * ```js
+         * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+         * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+         * ```
+         * 
+         * @param side The side to align, either `'left'` or `'right'`
+         * @param x The horizontal coordinate the side should match
+         */
+        align(side: 'left' | 'right', x: number): void
+        /**
+         * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+         * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+         *
+         * ```js
+         * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+         * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+         * ```
+         * 
+         * @param side The side to align, either `'top'` or `'bottom'`
+         * @param y The vertical coordinate the side should match
+         */
+        align(side: 'top' | 'bottom', y: number): void
+        /**
+         * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+         * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+         *
+         * ```js
+         * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+         * ```
+         * 
+         * @param anchor The anchor point to align based on
+         * @param point The point/vector the anchor point should match
+         */
+        align(anchor: AnchorPoint, point: Vector2Like): void
+        align(
+            sideOrAnchor: 'left' | 'right' | 'top' | 'bottom' | AnchorPoint, 
+            xyOrPoint: number | Vector2Like
+        ) {
+            if (typeof xyOrPoint === 'number') {
+                const edge = String(sideOrAnchor).toLowerCase()
+                if (edge === 'left') {
+                    this.x += xyOrPoint - this.left
+                } else if (edge === 'right') {
+                    this.x += xyOrPoint - this.right
+                } else if (edge === 'top') {
+                    this.y += xyOrPoint - this.top
+                } else if (edge === 'bottom') {
+                    this.y += xyOrPoint - this.bottom
+                } else if (isAnchorPoint(edge)) {
+                    throw new Error(`align('${sideOrAnchor}', ...) needs a vector or [x, y] point, not a number`)
+                } else {
+                    throw new Error(`align('${sideOrAnchor}', ...) needs a side: 'left', 'right', 'top', or 'bottom'`)
+                }
+            } else if (isAnchorPoint(sideOrAnchor)) {
+                if (!isVector2Like(xyOrPoint)) {
+                    throw new Error(`align('${sideOrAnchor}', ...) needs a vector or [x, y] point`)
+                }
+                this.goTo(xyOrPoint, sideOrAnchor)
+            } else if (['left', 'right', 'top', 'bottom'].includes(String(sideOrAnchor).toLowerCase())) {
+                throw new Error(`align('${sideOrAnchor}', ...) needs a number, not a point`)
+            } else {
+                throw new Error(`align('${sideOrAnchor}', ...) needs a side ('left', 'right', 'top', 'bottom') or an anchor like 'topLeft'`)
+            }
+        }
+
+        /**
+         * Resize this object to the largest size that fits inside a width and height, keeping its
+         * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+         * the object.
+         *
+         * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+         *
+         * ```js
+         * // Starting from a 600x300 sprite:
+         * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+         * sprite.fitTo(rect)                          // as big as fits inside rect
+         * ```
+         *
+         * @param size The width and height to fit inside
+         */
+        fitTo(size: { width: number, height: number }) {
+            if (typeof size?.width !== 'number' || typeof size?.height !== 'number') {
+                throw new Error(`fitTo(...) needs a width and a height, like fitTo({ width: 100, height: 50 })`)
+            }
+
+            // Bounding boxes rather than width/height, so it still fits if either object is rotated
+            const [fitHalfWidth, fitHalfHeight] = (size as Partial<Alignable>)._halfBounds?.()
+                ?? [size.width / 2, size.height / 2]
+            this._fitHalfBounds(fitHalfWidth, fitHalfHeight)
+        }
+
+        /**
+         * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+         * This doesn't move the object. If it's rotated, the width is its bounding box's.
+         *
+         * ```js
+         * // Starting from a 600x300 sprite:
+         * sprite.fitToWidth(200)   // 200x100
+         * ```
+         *
+         * To match a rotated object's bounding box, pass `other.right - other.left`
+         * rather than `other.width`.
+         *
+         * @param width The width to resize to
+         */
+        fitToWidth(width: number) {
+            if (typeof width !== 'number') {
+                throw new Error(`fitToWidth(...) needs a number, like fitToWidth(100)`)
+            }
+            this._fitHalfBounds(width / 2, Infinity)
+        }
+
+        /**
+         * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+         * This doesn't move the object. If it's rotated, the height is its bounding box's.
+         *
+         * ```js
+         * // Starting from a 600x300 sprite:
+         * sprite.fitToHeight(200)   // 400x200
+         * ```
+         *
+         * To match a rotated object's bounding box, pass `other.top - other.bottom`
+         * rather than `other.height`.
+         *
+         * @param height The height to resize to
+         */
+        fitToHeight(height: number) {
+            if (typeof height !== 'number') {
+                throw new Error(`fitToHeight(...) needs a number, like fitToHeight(100)`)
+            }
+            this._fitHalfBounds(Infinity, height / 2)
+        }
+
+        /**
+         * Resize this object, keeping its aspect ratio, to the largest size whose bounding box
+         * reaches no more than `maxHalfWidth` and `maxHalfHeight` from its center. Infinity leaves
+         * that side free. fitTo(), fitToWidth() and fitToHeight() all resize through here; Label
+         * overrides it to change its font size instead.
+         */
+        _fitHalfBounds(maxHalfWidth: number, maxHalfHeight: number) {
+            const [halfWidth, halfHeight] = this._halfBounds()
+            // Whichever dimension runs out of room first
+            this._resizeBy(Math.min(maxHalfWidth / halfWidth, maxHalfHeight / halfHeight))
+        }
+
+        /** Multiply this object's width and height by the same factor. */
+        _resizeBy(factor: number) {
+            // An object with no size can't be scaled up to fit (factor is Infinity or NaN)
+            if (!Number.isFinite(factor)) return
+
+            // Both are read first, since Circle's height setter also sets its width
+            const { width, height } = this
+            this.width = width * factor
+            this.height = height * factor
+        }
+
+        /**
+         * Set position (in screen pixels for UI objects).
+         * @param x New horizontal position.
+         * @param y New vertical position.
          */
         goTo(x: number, y: number): void
         /**
-         * Set world position.
-         * @param other New world position.
+         * Set position (in screen pixels for UI objects).
+         * @param other New position.
          * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
-         * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-         * at other's position. If rotated, the point is on its axis-aligned bounding box.
+         * (or 'topLeft'), this object's top left point will be placed at `other`'s position.
          */
         goTo(other: Vector2Like, anchor?: AnchorPoint): void
         goTo(xOrOther: number | Vector2Like, yOrAnchor?: number | AnchorPoint) {
@@ -638,13 +803,13 @@ export function Alignable<Base extends Class<{
         }
 
         /**
-         * Set position relative to the screen, without resizing.
+         * Set position relative to the screen.
          * @param x New horizontal position relative to the screen.
          * @param y New vertical position relative to the screen.
          */
         goToScreen(x: number, y: number): void
         /**
-         * Set position relative to the screen, without resizing.
+         * Set position relative to the screen.
          * @param other New position relative to the screen.
          * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
          * (or 'topLeft' — either casing is accepted), this object's top left point will be placed

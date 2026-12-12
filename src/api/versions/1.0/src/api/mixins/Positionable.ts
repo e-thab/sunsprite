@@ -224,14 +224,14 @@ export function Positionable<Base extends Class>(base: Base) {
         //  - Two args (x, y)
         // NOTE: Alignable has its own set of overloads
         /**
-         * Set world position.
-         * @param position New world position.
+         * Set position (in screen pixels for UI objects).
+         * @param position New position.
          */
         goTo(position: Vector2Like): void
         /**
-         * Set world position.
-         * @param x New horizontal world position.
-         * @param y New vertical world position.
+         * Set position (in screen pixels for UI objects).
+         * @param x New horizontal position.
+         * @param y New vertical position.
          */
         goTo(x: number, y: number): void
         goTo(xOrPoint: number | Vector2Like, y?: number) {

@@ -736,30 +736,29 @@ export declare class Sprite {
     distanceTo(other: Vector2Like): number
 
     /**
-     * Set world position.
-     * @param x New horizontal world position.
-     * @param y New vertical world position.
+     * Set position (in screen pixels for UI objects).
+     * @param x New horizontal position.
+     * @param y New vertical position.
      */
     goTo(x: number, y: number): void
 
     /**
-     * Set world position.
-     * @param other New world position.
+     * Set position (in screen pixels for UI objects).
+     * @param other New position.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
-     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     * (or 'topLeft'), this object's top left point will be placed at `other`'s position.
      */
     goTo(other: Vector2Like, anchor?: AnchorPoint): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param x New horizontal position relative to the screen.
      * @param y New vertical position relative to the screen.
      */
     goToScreen(x: number, y: number): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param other New position relative to the screen.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
@@ -891,6 +890,90 @@ export declare class Sprite {
     set centerRight(centerRight: Vector2Like)
 
     /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'left'` or `'right'`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'top'` or `'bottom'`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
+
+    /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * ```
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.right - other.left`
+     * rather than `other.width`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.top - other.bottom`
+     * rather than `other.height`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -972,6 +1055,9 @@ export declare class Sprite {
 
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
+
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
@@ -1226,30 +1312,29 @@ export declare class Rectangle {
     distanceTo(other: Vector2Like): number
 
     /**
-     * Set world position.
-     * @param x New horizontal world position.
-     * @param y New vertical world position.
+     * Set position (in screen pixels for UI objects).
+     * @param x New horizontal position.
+     * @param y New vertical position.
      */
     goTo(x: number, y: number): void
 
     /**
-     * Set world position.
-     * @param other New world position.
+     * Set position (in screen pixels for UI objects).
+     * @param other New position.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
-     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     * (or 'topLeft'), this object's top left point will be placed at `other`'s position.
      */
     goTo(other: Vector2Like, anchor?: AnchorPoint): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param x New horizontal position relative to the screen.
      * @param y New vertical position relative to the screen.
      */
     goToScreen(x: number, y: number): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param other New position relative to the screen.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
@@ -1375,6 +1460,90 @@ export declare class Rectangle {
     set centerRight(centerRight: Vector2Like)
 
     /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'left'` or `'right'`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'top'` or `'bottom'`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
+
+    /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * ```
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.right - other.left`
+     * rather than `other.width`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.top - other.bottom`
+     * rather than `other.height`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -1456,6 +1625,9 @@ export declare class Rectangle {
 
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
+
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
@@ -1645,30 +1817,29 @@ export declare class Circle {
     distanceTo(other: Vector2Like): number
 
     /**
-     * Set world position.
-     * @param x New horizontal world position.
-     * @param y New vertical world position.
+     * Set position (in screen pixels for UI objects).
+     * @param x New horizontal position.
+     * @param y New vertical position.
      */
     goTo(x: number, y: number): void
 
     /**
-     * Set world position.
-     * @param other New world position.
+     * Set position (in screen pixels for UI objects).
+     * @param other New position.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
-     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     * (or 'topLeft'), this object's top left point will be placed at `other`'s position.
      */
     goTo(other: Vector2Like, anchor?: AnchorPoint): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param x New horizontal position relative to the screen.
      * @param y New vertical position relative to the screen.
      */
     goToScreen(x: number, y: number): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param other New position relative to the screen.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
@@ -1800,6 +1971,90 @@ export declare class Circle {
     set centerRight(centerRight: Vector2Like)
 
     /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'left'` or `'right'`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'top'` or `'bottom'`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
+
+    /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * ```
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.right - other.left`
+     * rather than `other.width`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.top - other.bottom`
+     * rather than `other.height`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -1881,6 +2136,9 @@ export declare class Circle {
 
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
+
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
@@ -2089,30 +2347,29 @@ export declare class Label {
     distanceTo(other: Vector2Like): number
 
     /**
-     * Set world position.
-     * @param x New horizontal world position.
-     * @param y New vertical world position.
+     * Set position (in screen pixels for UI objects).
+     * @param x New horizontal position.
+     * @param y New vertical position.
      */
     goTo(x: number, y: number): void
 
     /**
-     * Set world position.
-     * @param other New world position.
+     * Set position (in screen pixels for UI objects).
+     * @param other New position.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
-     * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
-     * at other's position. If rotated, the point is on its axis-aligned bounding box.
+     * (or 'topLeft'), this object's top left point will be placed at `other`'s position.
      */
     goTo(other: Vector2Like, anchor?: AnchorPoint): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param x New horizontal position relative to the screen.
      * @param y New vertical position relative to the screen.
      */
     goToScreen(x: number, y: number): void
 
     /**
-     * Set position relative to the screen, without resizing.
+     * Set position relative to the screen.
      * @param other New position relative to the screen.
      * @param anchor Where to anchor this object in its new position. e.g., if using 'topleft'
      * (or 'topLeft' — either casing is accepted), this object's top left point will be placed
@@ -2238,6 +2495,90 @@ export declare class Label {
     set centerRight(centerRight: Vector2Like)
 
     /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'left'` or `'right'`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'top'` or `'bottom'`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
+
+    /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * ```
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.right - other.left`
+     * rather than `other.width`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.top - other.bottom`
+     * rather than `other.height`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -2319,6 +2660,9 @@ export declare class Label {
 
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
+
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
@@ -3049,6 +3393,90 @@ export declare class UISprite {
     set centerRight(centerRight: Vector2Like)
 
     /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'left'` or `'right'`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'top'` or `'bottom'`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
+
+    /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * ```
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.right - other.left`
+     * rather than `other.width`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.top - other.bottom`
+     * rather than `other.height`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -3130,6 +3558,9 @@ export declare class UISprite {
 
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
+
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
@@ -3535,6 +3966,90 @@ export declare class UILabel {
     set centerRight(centerRight: Vector2Like)
 
     /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'left'` or `'right'`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'top'` or `'bottom'`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
+
+    /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * ```
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.right - other.left`
+     * rather than `other.width`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.top - other.bottom`
+     * rather than `other.height`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -3616,6 +4131,9 @@ export declare class UILabel {
 
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
+
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
@@ -3973,6 +4491,90 @@ export declare class UICircle {
     set centerRight(centerRight: Vector2Like)
 
     /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'left'` or `'right'`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'top'` or `'bottom'`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
+
+    /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * ```
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.right - other.left`
+     * rather than `other.width`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.top - other.bottom`
+     * rather than `other.height`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -4054,6 +4656,9 @@ export declare class UICircle {
 
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
+
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
@@ -4391,6 +4996,90 @@ export declare class UIRectangle {
     set centerRight(centerRight: Vector2Like)
 
     /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'left'` or `'right'`
+     * @param x The horizontal coordinate the side should match
+     */
+    align(side: 'left' | 'right', x: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('bottom', -200)       // bottom edge at y = -200, x unchanged
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param side The side to align, either `'top'` or `'bottom'`
+     * @param y The vertical coordinate the side should match
+     */
+    align(side: 'top' | 'bottom', y: number): void
+
+    /**
+     * Move this object so one of its edges or anchor points lands at a position, without resizing it.
+     * (Setting `bottom`, `left`, etc. directly resizes the object instead.)
+     *
+     * ```js
+     * rect.align('topLeft', [0, 0])    // same as rect.goTo([0, 0], 'topLeft')
+     * ```
+     * @param anchor The anchor point to align based on
+     * @param point The point/vector the anchor point should match
+     */
+    align(anchor: AnchorPoint, point: Vector2Like): void
+
+    /**
+     * Resize this object to the largest size that fits inside a width and height, keeping its
+     * aspect ratio. It shrinks if it's too big and grows if it's too small. This doesn't move
+     * the object.
+     *
+     * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitTo({ width: 300, height: 200 })   // 300x150
+     * sprite.fitTo(rect)                          // as big as fits inside rect
+     * ```
+     * @param size The width and height to fit inside
+     */
+    fitTo(size: { width: number, height: number }): void
+
+    /**
+     * Resize this object to a width, keeping its aspect ratio: its height changes to match.
+     * This doesn't move the object. If it's rotated, the width is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToWidth(200)   // 200x100
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.right - other.left`
+     * rather than `other.width`.
+     * @param width The width to resize to
+     */
+    fitToWidth(width: number): void
+
+    /**
+     * Resize this object to a height, keeping its aspect ratio: its width changes to match.
+     * This doesn't move the object. If it's rotated, the height is its bounding box's.
+     *
+     * ```js
+     * // Starting from a 600x300 sprite:
+     * sprite.fitToHeight(200)   // 400x200
+     * ```
+     *
+     * To match a rotated object's bounding box, pass `other.top - other.bottom`
+     * rather than `other.height`.
+     * @param height The height to resize to
+     */
+    fitToHeight(height: number): void
+
+    /**
      * Point this object toward another.
      * @param other The point, vector, or positionable object to look at.
      */
@@ -4472,6 +5161,9 @@ export declare class UIRectangle {
 
     /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
     readonly mouseOver: boolean
+
+    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
     resetCursor(): void
