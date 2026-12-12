@@ -693,12 +693,9 @@ export function Alignable<Base extends Class<{
             }
 
             // Bounding boxes rather than width/height, so it still fits if either object is rotated
-            const [halfWidth, halfHeight] = this._halfBounds()
             const [fitHalfWidth, fitHalfHeight] = (size as Partial<Alignable>)._halfBounds?.()
                 ?? [size.width / 2, size.height / 2]
-
-            // Whichever dimension runs out of room first
-            this._resizeBy(Math.min(fitHalfWidth / halfWidth, fitHalfHeight / halfHeight))
+            this._fitHalfBounds(fitHalfWidth, fitHalfHeight)
         }
 
         /**
@@ -719,7 +716,7 @@ export function Alignable<Base extends Class<{
             if (typeof width !== 'number') {
                 throw new Error(`fitToWidth(...) needs a number, like fitToWidth(100)`)
             }
-            this._resizeBy(width / (this._halfBounds()[0] * 2))
+            this._fitHalfBounds(width / 2, Infinity)
         }
 
         /**
@@ -740,7 +737,19 @@ export function Alignable<Base extends Class<{
             if (typeof height !== 'number') {
                 throw new Error(`fitToHeight(...) needs a number, like fitToHeight(100)`)
             }
-            this._resizeBy(height / (this._halfBounds()[1] * 2))
+            this._fitHalfBounds(Infinity, height / 2)
+        }
+
+        /**
+         * Resize this object, keeping its aspect ratio, to the largest size whose bounding box
+         * reaches no more than `maxHalfWidth` and `maxHalfHeight` from its center. Infinity leaves
+         * that side free. fitTo(), fitToWidth() and fitToHeight() all resize through here; Label
+         * overrides it to change its font size instead.
+         */
+        _fitHalfBounds(maxHalfWidth: number, maxHalfHeight: number) {
+            const [halfWidth, halfHeight] = this._halfBounds()
+            // Whichever dimension runs out of room first
+            this._resizeBy(Math.min(maxHalfWidth / halfWidth, maxHalfHeight / halfHeight))
         }
 
         /** Multiply this object's width and height by the same factor. */

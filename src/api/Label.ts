@@ -33,6 +33,15 @@ const ALIGN_X_OFFSETS = { left: -1/2, center: 0, right: 1/2 } as const
 /** Factor applied to height to reach each vertical alignment from the label's center. */
 const ALIGN_Y_OFFSETS = { top: 1/2, center: 0, bottom: -1/2 } as const
 
+/** Font size text is measured at for fitting: large enough that pixel rounding barely matters. */
+const MEASURE_SIZE = 100
+
+let _measuringContext: CanvasRenderingContext2D | undefined
+/** A canvas context of its own for measuring text, so measuring never touches a label's texture. */
+function measuringContext(): CanvasRenderingContext2D {
+    return _measuringContext ??= document.createElement('canvas').getContext('2d')!
+}
+
 /**
  * Converts one TextValue to the string it shows as, and throws on anything else.
  * Objects aren't converted on purpose: their toString() is rarely what a beginner
@@ -74,6 +83,7 @@ export default class Label extends GameObject {
         this._label = text // Reference to Phaser object used within this class (for readability)
 
         this._label.setOrigin(0.5)
+        // this._label.setVertexRoundMode('safe')
 
         this.text = props?.text ?? 'Label'
 
@@ -212,6 +222,52 @@ export default class Label extends GameObject {
         const cos = Math.cos(radians)
         const sin = Math.sin(radians)
         return [ax * cos - ay * sin, ax * sin + ay * cos]
+    }
+
+    /**
+     * fitTo(), fitToWidth() and fitToHeight() resize through here. A label changes its font
+     * size instead of stretching its width and height, so its text is redrawn at the new size
+     * and stays sharp. Like any change to size, it keeps the label's aligned point in place.
+     *
+     * The size is worked out from the text and font alone, never from how big the label is now.
+     * Drawn text doesn't grow exactly in proportion to its font size (each line's width rounds
+     * up to a whole pixel, and glyphs snap to the pixel grid), so working from the current size
+     * made fitting every frame bounce between two sizes. This way the same fit always gives the
+     * same size; the cost is that the drawn text can come out a pixel or so off the target.
+     */
+    _fitHalfBounds(maxHalfWidth: number, maxHalfHeight: number) {
+        const [widthPerSize, heightPerSize] = this._dimensionsPerSize()
+        // Displayed size, so a scaled label still comes out the size asked for
+        const width = widthPerSize * Math.abs(this._label.scaleX)
+        const height = heightPerSize * Math.abs(this._label.scaleY)
+        // Its bounding box per unit of font size, as in _halfBounds()
+        const [cos, sin] = this._boundsTrig()
+        const halfWidth = (width * cos + height * sin) / 2
+        const halfHeight = (width * sin + height * cos) / 2
+
+        const size = Math.min(maxHalfWidth / halfWidth, maxHalfHeight / halfHeight)
+        // Nothing to scale (an empty label), or a size a font can't have
+        if (!Number.isFinite(size) || size <= 0) return
+        this.size = size
+    }
+
+    /**
+     * The label's unscaled width and height for each pixel of font size, measured the way
+     * Phaser lays out text (widest line by however many lines tall) but at a fixed large size
+     * and without rounding, so the result doesn't depend on the label's current size.
+     */
+    _dimensionsPerSize(): [number, number] {
+        const style = this._label.style
+        const context = measuringContext()
+        context.font = `${style.fontStyle} ${MEASURE_SIZE}px ${style.fontFamily}`.trim()
+
+        const lines = this._label.text.split(/(?:\r\n|\r|\n)/)
+        const width = Math.max(...lines.map(line => context.measureText(line).width))
+        // Phaser's line height: how far the tallest and lowest glyphs reach
+        const metrics = context.measureText(style.testString)
+        const lineHeight = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent
+
+        return [width / MEASURE_SIZE, lineHeight * lines.length / MEASURE_SIZE]
     }
 
     /** Runs a change that resizes the text, then moves the label so its aligned point stays put. */
