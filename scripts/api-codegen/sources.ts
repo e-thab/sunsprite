@@ -29,6 +29,7 @@ export const MIXINS = [
     { file: apiPath('mixins', 'Interactable.ts'), typeName: 'InteractableProps', functionName: 'Interactable' },
     { file: apiPath('mixins', 'Timeable.ts'), typeName: undefined, functionName: 'Timeable' },
     { file: apiPath('mixins', 'Destructible.ts'), typeName: undefined, functionName: 'Destructible' },
+    { file: apiPath('mixins', 'Collidable.ts'), typeName: 'CollidableProps', functionName: 'Collidable' },
     // Shape-only, composed by Shape.ts rather than GameObject.ts — so they
     // reach Rectangle/Circle through `extends Shape`, not a mixin chain the
     // class itself writes out. Still listed here like any other mixin:
@@ -151,6 +152,8 @@ export const TYPE_ALIASES = [
     { file: apiPath('mixins', 'Alignable.ts'), name: 'AlignableScreenSpace' },
     // The worldSpace getter's type on UI objects (mixins/ScreenSpaced.ts).
     { file: apiPath('mixins', 'Alignable.ts'), name: 'AlignableWorldSpace' },
+    // The hitArea getter's type on everything composing Collidable.
+    { file: apiPath('mixins', 'Collidable.ts'), name: 'HitAreaShape' },
 ] as const
 
 /**
@@ -233,6 +236,8 @@ export const SUPPORTING_API_FILES = [
     // the pure name helpers it shares with the editor's typo markers.
     apiPath('assets.ts'),
     apiPath('fileNames.ts'),
+    // Sprite's pixel masks for 'image' hit areas (mixins/Collidable.ts).
+    apiPath('imageHitArea.ts'),
 ]
 
 /**

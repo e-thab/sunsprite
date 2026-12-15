@@ -14,7 +14,7 @@ export default {}
 	<DocSnippet><pre>new Line(options?: LineProps)</pre></DocSnippet>
 
 	<DocSection id="content-1">
-		<p>A straight line from point A to point B. Unlike Sprite/Rectangle/Circle/Label, Line does not compose GameObject — it has no x/y/width/height/draggable of its own, since its position is defined entirely by its two endpoints.</p>
+		<p>A straight line from point A to point B. Unlike Sprite/Rectangle/Circle/Label, Line does not compose GameObject — it has no x/y/width/height/draggable of its own, since its position is defined entirely by its two endpoints. It also doesn't have touching() or a hitArea yet.</p>
 	</DocSection>
 
 	<DocParams>

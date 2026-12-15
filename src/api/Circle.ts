@@ -1,4 +1,4 @@
-import type { ShapeProps } from "./mixins"
+import type { HitAreaShape, ShapeProps } from "./mixins"
 import { resizeReactors, scene } from "@api/core"
 import Phaser from 'phaser'
 import Shape from "./Shape"
@@ -81,26 +81,16 @@ export default class Circle extends Shape {
         return 0
     }
 
-    /** Shape override, resizes hitArea and uses setRadius to consistently resize geometry. */
-    _redraw() {
-        const r = this._radius * this._scale
-        this._circle.setRadius(r)
-
-        // Resize hit circle
-        const hitArea = this._circle.input?.hitArea as Phaser.Geom.Circle | undefined
-        hitArea?.setTo(r, r, r)
+    /** Collidable override: circles touch as circles unless their hitArea is set otherwise. */
+    _defaultHitArea(): HitAreaShape {
+        return 'circle'
     }
 
-    // Override to set interactive with a circular hit area
-    _setInteractive() {
-        // Set's phaser object's interactive state if it isn't already
-        if (!this._refObj) return
-
-        const r = this._radius * this._scale
-        if (!this._isInteractive) {
-            this._refObj.setInteractive(new Phaser.Geom.Circle(r, r, r), Phaser.Geom.Circle.Contains)
-            this._isInteractive = true
-        }
-        scene.input.setDraggable(this._refObj, this._draggable)
+    /**
+     * Shape override, uses setRadius to consistently resize geometry. Mouse input follows the
+     * circle by itself: it tests the 'circle' hitArea (see Interactable._hitTest).
+     */
+    _redraw() {
+        this._circle.setRadius(this._radius * this._scale)
     }
 }

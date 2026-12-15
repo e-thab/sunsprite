@@ -63,16 +63,6 @@ export type ReferenceObject =
 	| Phaser.GameObjects.Arc
 	| any
 
-// export interface Touchable {
-// 	left: number
-// 	right: number
-// 	top: number
-// 	bottom: number
-// 	// scale: number
-// 	// rotation?: number
-// 	// radians?: number
-// }
-
 /**
  * A loop entry whose callback may be async. While a Promise it returned is
  * still pending, the loop skips that entry instead of starting an overlapping

@@ -43,8 +43,14 @@ export default {}
 		</dl>
 	</DocSection>
 
+	<DocSection id="content-2">
+		<p>A sprite touches other objects, and responds to the mouse, with the exact shape of its image: the transparent parts around and inside it don't count. Its hitArea is 'image' unless you set it to 'rectangle' or 'circle'. See <DocLink to="api/traits/collidable" />.</p>
+
+		<p>flipX and flipY mirror the image without moving the sprite, which is handy for turning a character to face the way it's walking. Its hit area flips with it.</p>
+	</DocSection>
+
 	<DocParams>
-		<DocParam name="options" type="SpriteProps" optional>Initial properties: any GameObject property (x, y, width, height, scale, rotation, alpha, layer, visible, draggable, cursor, mouse event handlers) plus src.</DocParam>
+		<DocParam name="options" type="SpriteProps" optional>Initial properties: any GameObject property (x, y, width, height, scale, rotation, alpha, layer, visible, draggable, cursor, hitArea, mouse event handlers) plus src, the tint properties, tintMode, blendMode, flipX and flipY.</DocParam>
 	</DocParams>
 
 	<DocMixins :paths="['api/traits/game-object']" />
@@ -58,6 +64,8 @@ export default {}
 		<DocProperty name="tintBottomLeft" type="string">Tint color at the bottom left corner.</DocProperty>
 		<DocProperty name="tintBottomRight" type="string">Tint color at the bottom right corner.</DocProperty>
 		<DocProperty name="isTinted" type="boolean" readonly>Whether this sprite is currently tinted with a color.</DocProperty>
+		<DocProperty name="flipX" type="boolean">Whether the sprite's image is mirrored left to right. The sprite stays in the same place, and its 'image' hit area flips with it.</DocProperty>
+		<DocProperty name="flipY" type="boolean">Whether the sprite's image is mirrored top to bottom. The sprite stays in the same place, and its 'image' hit area flips with it.</DocProperty>
 		<DocProperty name="x" type="number" from="api/traits/positionable">Horizontal position in the world.</DocProperty>
 		<DocProperty name="y" type="number" from="api/traits/positionable">Vertical position in the world.</DocProperty>
 		<DocProperty name="position" type="Vector2" from="api/traits/positionable">Position in the world.</DocProperty>
@@ -88,11 +96,12 @@ export default {}
 		<DocProperty name="visible" type="boolean" from="api/traits/viewable">Whether this object is currently visible.</DocProperty>
 		<DocProperty name="draggable" type="boolean" from="api/traits/interactable">Whether this object can be dragged with the mouse.</DocProperty>
 		<DocProperty name="cursor" type="Cursor" from="api/traits/interactable">The cursor shown when the mouse is over this object.</DocProperty>
-		<DocProperty name="mouseOver" type="boolean" from="api/traits/interactable" readonly>Whether the cursor is currently hovering over this object, even if another object is on top of it. Works whether or not this object has any mouse actions registered.</DocProperty>
-		<DocProperty name="mouseDown" type="boolean" from="api/traits/interactable" readonly>Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. Works whether or not this object has any mouse actions registered.</DocProperty>
+		<DocProperty name="mouseOver" type="boolean" from="api/traits/interactable" readonly>Whether the cursor is currently hovering over this object, even if another object is on top of it. Works whether or not this object has any mouse actions registered. Uses the object's hitArea, so the transparent parts of a sprite's image don't count.</DocProperty>
+		<DocProperty name="mouseDown" type="boolean" from="api/traits/interactable" readonly>Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. Works whether or not this object has any mouse actions registered. Uses the object's hitArea, like mouseOver.</DocProperty>
 		<DocProperty name="age" type="number" from="api/traits/timeable" readonly>How long this object has existed, in seconds (not including paused time).</DocProperty>
 		<DocProperty name="ageMs" type="number" from="api/traits/timeable" readonly>How long this object has existed, in milliseconds (not including paused time).</DocProperty>
 		<DocProperty name="isDestroyed" type="boolean" from="api/traits/destructible">Whether this object has been destroyed.</DocProperty>
+		<DocProperty name="hitArea" type="HitAreaShape" from="api/traits/collidable">The shape touching() checks against: 'rectangle', 'circle', or, for sprites, 'image'. Sprites use 'image', circles use 'circle', and everything else uses 'rectangle' unless this is set.</DocProperty>
 	</DocProperties>
 
 	<DocMethods>
@@ -133,6 +142,7 @@ export default {}
 		<DocMethod signature="onScroll(action?: ScrollAction): void" from="api/traits/interactable">Captures scroll events while hovering over this object.</DocMethod>
 		<DocMethod signature="resetCursor(): void" from="api/traits/interactable">Set this object's hover cursor back to the default pointer.</DocMethod>
 		<DocMethod signature="destroy(): void" from="api/traits/destructible">Remove this object from the game. Does not clear any variables it is assigned to or remove it from any arrays it belongs to.</DocMethod>
+		<DocMethod signature="touching(other: Collidable | readonly Collidable[] | null | undefined): boolean" from="api/traits/collidable">Whether this object's hit area overlaps another object's, or any of a list of objects'. Hidden objects still count, and a UI object and a world object touch when they overlap on the screen. A sprite only touches with the parts of its image that aren't transparent, unless its hitArea is set to something else.</DocMethod>
 	</DocMethods>
 
 	<DocProperties id="tint-modes" title="Tint Modes">
@@ -152,6 +162,21 @@ export default {}
 
 forever(delta =&gt; {
     bunny.rotation += 2
+})</pre>
+	</DocSnippet>
+
+	<DocSnippet title="Flipping">
+<pre>const cat = new Sprite({ src: 'cat.png' })
+
+forever(() =&gt; {
+    if (keyPressed('left')) {
+        cat.x -= 4
+        cat.flipX = true  // face left
+    }
+    if (keyPressed('right')) {
+        cat.x += 4
+        cat.flipX = false  // face right, the way the image is drawn
+    }
 })</pre>
 	</DocSnippet>
 

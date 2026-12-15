@@ -14,8 +14,11 @@
  * and initializer-free consts in LibVars rather than real arrays.
  */
 export const libTypesDeclaration = `
-type GameObjectProps = PositionableProps & SizableProps & RotatableProps & InteractableProps & ViewableProps & AlignableProps
+type GameObjectProps = PositionableProps & SizableProps & RotatableProps & InteractableProps & ViewableProps & AlignableProps & CollidableProps
 type ShapeProps = GameObjectProps & FillableProps & OutlinableProps
+
+/** Any object touching() can check against: a Sprite, Label, Rectangle or Circle, or the UI version of one. */
+type Collidable = { touching(other: Collidable | readonly Collidable[] | null | undefined): boolean }
 
 // TODO: Hide from API?
 declare namespace LibVars {

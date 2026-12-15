@@ -7,8 +7,11 @@ type AudioFile = string
 type TextFile = string
 
 // Hand-written supporting types, from src/api/libTypes.ts.
-type GameObjectProps = PositionableProps & SizableProps & RotatableProps & InteractableProps & ViewableProps & AlignableProps
+type GameObjectProps = PositionableProps & SizableProps & RotatableProps & InteractableProps & ViewableProps & AlignableProps & CollidableProps
 type ShapeProps = GameObjectProps & FillableProps & OutlinableProps
+
+/** Any object touching() can check against: a Sprite, Label, Rectangle or Circle, or the UI version of one. */
+type Collidable = { touching(other: Collidable | readonly Collidable[] | null | undefined): boolean }
 
 // TODO: Hide from API?
 declare namespace LibVars {
@@ -573,6 +576,14 @@ export type AlignableWorldSpace = {
     set centerRight(centerRight: Vector2Like)
 }
 
+/**
+ * The shape touching() checks against. 'rectangle' covers this object's whole bounds, and
+ * 'circle' is the largest circle that fits inside them (an oval, if the object isn't square).
+ * 'image', for sprites only, is the exact shape of the sprite's image: just its pixels that
+ * aren't transparent.
+ */
+export type HitAreaShape = "rectangle" | "circle" | "image"
+
 /** The nine anchor points on an object, usable anywhere an anchor name is accepted. */
 export declare enum Anchor {
     TopLeft = 'topleft',
@@ -649,6 +660,18 @@ export type SpriteProps = Omit<GameObjectProps, 'width' | 'height'> & {
      * @default `'normal'`
      */
     blendMode?: BlendModeName
+
+    /**
+     * Whether the sprite's image is mirrored left to right. The sprite stays in the same place.
+     * @default `false`
+     */
+    flipX?: boolean
+
+    /**
+     * Whether the sprite's image is mirrored top to bottom. The sprite stays in the same place.
+     * @default `false`
+     */
+    flipY?: boolean
 }
 
 /** An image-based game object. */
@@ -1053,10 +1076,16 @@ export declare class Sprite {
     /** Whether this object can be dragged with the mouse. */
     draggable: boolean
 
-    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    /**
+     * Whether the cursor is currently hovering over this object, even if another object is on top of it.
+     * Uses the object's hitArea, so the transparent parts of a sprite's image don't count.
+     */
     readonly mouseOver: boolean
 
-    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    /**
+     * Whether the cursor is over this object while any mouse button is held, even if another object is on top of it.
+     * Uses the object's hitArea, like mouseOver.
+     */
     readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
@@ -1117,11 +1146,45 @@ export declare class Sprite {
     sendToLayerBetween(back: Viewable, front: Viewable): void
 
     /**
+     * The shape touching() checks against: 'rectangle', 'circle', or, for sprites, 'image'.
+     * Sprites use 'image', circles use 'circle', and everything else uses 'rectangle' unless
+     * this is set.
+     */
+    hitArea: HitAreaShape
+
+    /**
+     * Whether this object's hit area overlaps another object's, or any of a list of objects'.
+     * Objects that are hidden or fully transparent still count. A UI object and a world object
+     * touch when they overlap on the screen. A sprite only touches with the parts of its image
+     * that aren't transparent, unless its hitArea is set to something else.
+     *
+     * ```js
+     * if (player.touching(coin)) {
+     *     score += 1
+     *     coin.goToRandom()
+     * }
+     *
+     * if (player.touching(enemies)) {
+     *     print('Ouch!')
+     * }
+     * ```
+     * @param other Another object, or a list of objects. null and undefined (like a variable
+     * set to null after destroying its object) are never touching.
+     */
+    touching(other: Collidable | readonly Collidable[] | null | undefined): boolean
+
+    /**
      * The sprite's image: the name of an image file in your project, like 'player.png', a name you gave one with load(), or a URL.
      * @default `undefined`
      */
     get src(): string | undefined
     set src(keyOrPath: ImageSource | undefined | null)
+
+    /** Whether the sprite's image is mirrored left to right. The sprite stays in the same place. */
+    flipX: boolean
+
+    /** Whether the sprite's image is mirrored top to bottom. The sprite stays in the same place. */
+    flipY: boolean
 
     /**
      * Whether this sprite is tinted with some color.
@@ -1623,10 +1686,16 @@ export declare class Rectangle {
     /** Whether this object can be dragged with the mouse. */
     draggable: boolean
 
-    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    /**
+     * Whether the cursor is currently hovering over this object, even if another object is on top of it.
+     * Uses the object's hitArea, so the transparent parts of a sprite's image don't count.
+     */
     readonly mouseOver: boolean
 
-    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    /**
+     * Whether the cursor is over this object while any mouse button is held, even if another object is on top of it.
+     * Uses the object's hitArea, like mouseOver.
+     */
     readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
@@ -1719,6 +1788,34 @@ export declare class Rectangle {
 
     /** Remove fill (set to transparent); outline will stay visible if it was already. */
     clearFill(): void
+
+    /**
+     * The shape touching() checks against: 'rectangle', 'circle', or, for sprites, 'image'.
+     * Sprites use 'image', circles use 'circle', and everything else uses 'rectangle' unless
+     * this is set.
+     */
+    hitArea: HitAreaShape
+
+    /**
+     * Whether this object's hit area overlaps another object's, or any of a list of objects'.
+     * Objects that are hidden or fully transparent still count. A UI object and a world object
+     * touch when they overlap on the screen. A sprite only touches with the parts of its image
+     * that aren't transparent, unless its hitArea is set to something else.
+     *
+     * ```js
+     * if (player.touching(coin)) {
+     *     score += 1
+     *     coin.goToRandom()
+     * }
+     *
+     * if (player.touching(enemies)) {
+     *     print('Ouch!')
+     * }
+     * ```
+     * @param other Another object, or a list of objects. null and undefined (like a variable
+     * set to null after destroying its object) are never touching.
+     */
+    touching(other: Collidable | readonly Collidable[] | null | undefined): boolean
 
     /** Radius of the rectangle's corners. Set to 0 to remove rounding and use default sharp corners. */
     cornerRadius: number
@@ -2134,10 +2231,16 @@ export declare class Circle {
     /** Whether this object can be dragged with the mouse. */
     draggable: boolean
 
-    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    /**
+     * Whether the cursor is currently hovering over this object, even if another object is on top of it.
+     * Uses the object's hitArea, so the transparent parts of a sprite's image don't count.
+     */
     readonly mouseOver: boolean
 
-    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    /**
+     * Whether the cursor is over this object while any mouse button is held, even if another object is on top of it.
+     * Uses the object's hitArea, like mouseOver.
+     */
     readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
@@ -2230,6 +2333,34 @@ export declare class Circle {
 
     /** Remove fill (set to transparent); outline will stay visible if it was already. */
     clearFill(): void
+
+    /**
+     * The shape touching() checks against: 'rectangle', 'circle', or, for sprites, 'image'.
+     * Sprites use 'image', circles use 'circle', and everything else uses 'rectangle' unless
+     * this is set.
+     */
+    hitArea: HitAreaShape
+
+    /**
+     * Whether this object's hit area overlaps another object's, or any of a list of objects'.
+     * Objects that are hidden or fully transparent still count. A UI object and a world object
+     * touch when they overlap on the screen. A sprite only touches with the parts of its image
+     * that aren't transparent, unless its hitArea is set to something else.
+     *
+     * ```js
+     * if (player.touching(coin)) {
+     *     score += 1
+     *     coin.goToRandom()
+     * }
+     *
+     * if (player.touching(enemies)) {
+     *     print('Ouch!')
+     * }
+     * ```
+     * @param other Another object, or a list of objects. null and undefined (like a variable
+     * set to null after destroying its object) are never touching.
+     */
+    touching(other: Collidable | readonly Collidable[] | null | undefined): boolean
 
     /** Distance in pixels from the center of the circle to the edge. */
     radius: number
@@ -2658,10 +2789,16 @@ export declare class Label {
     /** Whether this object can be dragged with the mouse. */
     draggable: boolean
 
-    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    /**
+     * Whether the cursor is currently hovering over this object, even if another object is on top of it.
+     * Uses the object's hitArea, so the transparent parts of a sprite's image don't count.
+     */
     readonly mouseOver: boolean
 
-    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    /**
+     * Whether the cursor is over this object while any mouse button is held, even if another object is on top of it.
+     * Uses the object's hitArea, like mouseOver.
+     */
     readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
@@ -2720,6 +2857,34 @@ export declare class Label {
      * ```
      */
     sendToLayerBetween(back: Viewable, front: Viewable): void
+
+    /**
+     * The shape touching() checks against: 'rectangle', 'circle', or, for sprites, 'image'.
+     * Sprites use 'image', circles use 'circle', and everything else uses 'rectangle' unless
+     * this is set.
+     */
+    hitArea: HitAreaShape
+
+    /**
+     * Whether this object's hit area overlaps another object's, or any of a list of objects'.
+     * Objects that are hidden or fully transparent still count. A UI object and a world object
+     * touch when they overlap on the screen. A sprite only touches with the parts of its image
+     * that aren't transparent, unless its hitArea is set to something else.
+     *
+     * ```js
+     * if (player.touching(coin)) {
+     *     score += 1
+     *     coin.goToRandom()
+     * }
+     *
+     * if (player.touching(enemies)) {
+     *     print('Ouch!')
+     * }
+     * ```
+     * @param other Another object, or a list of objects. null and undefined (like a variable
+     * set to null after destroying its object) are never touching.
+     */
+    touching(other: Collidable | readonly Collidable[] | null | undefined): boolean
 
     /** Text content of the label. An array puts each item on its own line. */
     get text(): string
@@ -3556,10 +3721,16 @@ export declare class UISprite {
     /** Whether this object can be dragged with the mouse. */
     draggable: boolean
 
-    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    /**
+     * Whether the cursor is currently hovering over this object, even if another object is on top of it.
+     * Uses the object's hitArea, so the transparent parts of a sprite's image don't count.
+     */
     readonly mouseOver: boolean
 
-    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    /**
+     * Whether the cursor is over this object while any mouse button is held, even if another object is on top of it.
+     * Uses the object's hitArea, like mouseOver.
+     */
     readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
@@ -3620,11 +3791,45 @@ export declare class UISprite {
     sendToLayerBetween(back: Viewable, front: Viewable): void
 
     /**
+     * The shape touching() checks against: 'rectangle', 'circle', or, for sprites, 'image'.
+     * Sprites use 'image', circles use 'circle', and everything else uses 'rectangle' unless
+     * this is set.
+     */
+    hitArea: HitAreaShape
+
+    /**
+     * Whether this object's hit area overlaps another object's, or any of a list of objects'.
+     * Objects that are hidden or fully transparent still count. A UI object and a world object
+     * touch when they overlap on the screen. A sprite only touches with the parts of its image
+     * that aren't transparent, unless its hitArea is set to something else.
+     *
+     * ```js
+     * if (player.touching(coin)) {
+     *     score += 1
+     *     coin.goToRandom()
+     * }
+     *
+     * if (player.touching(enemies)) {
+     *     print('Ouch!')
+     * }
+     * ```
+     * @param other Another object, or a list of objects. null and undefined (like a variable
+     * set to null after destroying its object) are never touching.
+     */
+    touching(other: Collidable | readonly Collidable[] | null | undefined): boolean
+
+    /**
      * The sprite's image: the name of an image file in your project, like 'player.png', a name you gave one with load(), or a URL.
      * @default `undefined`
      */
     get src(): string | undefined
     set src(keyOrPath: ImageSource | undefined | null)
+
+    /** Whether the sprite's image is mirrored left to right. The sprite stays in the same place. */
+    flipX: boolean
+
+    /** Whether the sprite's image is mirrored top to bottom. The sprite stays in the same place. */
+    flipY: boolean
 
     /**
      * Whether this sprite is tinted with some color.
@@ -4129,10 +4334,16 @@ export declare class UILabel {
     /** Whether this object can be dragged with the mouse. */
     draggable: boolean
 
-    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    /**
+     * Whether the cursor is currently hovering over this object, even if another object is on top of it.
+     * Uses the object's hitArea, so the transparent parts of a sprite's image don't count.
+     */
     readonly mouseOver: boolean
 
-    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    /**
+     * Whether the cursor is over this object while any mouse button is held, even if another object is on top of it.
+     * Uses the object's hitArea, like mouseOver.
+     */
     readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
@@ -4191,6 +4402,34 @@ export declare class UILabel {
      * ```
      */
     sendToLayerBetween(back: Viewable, front: Viewable): void
+
+    /**
+     * The shape touching() checks against: 'rectangle', 'circle', or, for sprites, 'image'.
+     * Sprites use 'image', circles use 'circle', and everything else uses 'rectangle' unless
+     * this is set.
+     */
+    hitArea: HitAreaShape
+
+    /**
+     * Whether this object's hit area overlaps another object's, or any of a list of objects'.
+     * Objects that are hidden or fully transparent still count. A UI object and a world object
+     * touch when they overlap on the screen. A sprite only touches with the parts of its image
+     * that aren't transparent, unless its hitArea is set to something else.
+     *
+     * ```js
+     * if (player.touching(coin)) {
+     *     score += 1
+     *     coin.goToRandom()
+     * }
+     *
+     * if (player.touching(enemies)) {
+     *     print('Ouch!')
+     * }
+     * ```
+     * @param other Another object, or a list of objects. null and undefined (like a variable
+     * set to null after destroying its object) are never touching.
+     */
+    touching(other: Collidable | readonly Collidable[] | null | undefined): boolean
 
     /** Text content of the label. An array puts each item on its own line. */
     get text(): string
@@ -4654,10 +4893,16 @@ export declare class UICircle {
     /** Whether this object can be dragged with the mouse. */
     draggable: boolean
 
-    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    /**
+     * Whether the cursor is currently hovering over this object, even if another object is on top of it.
+     * Uses the object's hitArea, so the transparent parts of a sprite's image don't count.
+     */
     readonly mouseOver: boolean
 
-    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    /**
+     * Whether the cursor is over this object while any mouse button is held, even if another object is on top of it.
+     * Uses the object's hitArea, like mouseOver.
+     */
     readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
@@ -4750,6 +4995,34 @@ export declare class UICircle {
 
     /** Remove fill (set to transparent); outline will stay visible if it was already. */
     clearFill(): void
+
+    /**
+     * The shape touching() checks against: 'rectangle', 'circle', or, for sprites, 'image'.
+     * Sprites use 'image', circles use 'circle', and everything else uses 'rectangle' unless
+     * this is set.
+     */
+    hitArea: HitAreaShape
+
+    /**
+     * Whether this object's hit area overlaps another object's, or any of a list of objects'.
+     * Objects that are hidden or fully transparent still count. A UI object and a world object
+     * touch when they overlap on the screen. A sprite only touches with the parts of its image
+     * that aren't transparent, unless its hitArea is set to something else.
+     *
+     * ```js
+     * if (player.touching(coin)) {
+     *     score += 1
+     *     coin.goToRandom()
+     * }
+     *
+     * if (player.touching(enemies)) {
+     *     print('Ouch!')
+     * }
+     * ```
+     * @param other Another object, or a list of objects. null and undefined (like a variable
+     * set to null after destroying its object) are never touching.
+     */
+    touching(other: Collidable | readonly Collidable[] | null | undefined): boolean
 
     /** Distance in pixels from the center of the circle to the edge. */
     radius: number
@@ -5159,10 +5432,16 @@ export declare class UIRectangle {
     /** Whether this object can be dragged with the mouse. */
     draggable: boolean
 
-    /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+    /**
+     * Whether the cursor is currently hovering over this object, even if another object is on top of it.
+     * Uses the object's hitArea, so the transparent parts of a sprite's image don't count.
+     */
     readonly mouseOver: boolean
 
-    /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+    /**
+     * Whether the cursor is over this object while any mouse button is held, even if another object is on top of it.
+     * Uses the object's hitArea, like mouseOver.
+     */
     readonly mouseDown: boolean
 
     /** Set this object's hover cursor back to the default pointer. */
@@ -5255,6 +5534,34 @@ export declare class UIRectangle {
 
     /** Remove fill (set to transparent); outline will stay visible if it was already. */
     clearFill(): void
+
+    /**
+     * The shape touching() checks against: 'rectangle', 'circle', or, for sprites, 'image'.
+     * Sprites use 'image', circles use 'circle', and everything else uses 'rectangle' unless
+     * this is set.
+     */
+    hitArea: HitAreaShape
+
+    /**
+     * Whether this object's hit area overlaps another object's, or any of a list of objects'.
+     * Objects that are hidden or fully transparent still count. A UI object and a world object
+     * touch when they overlap on the screen. A sprite only touches with the parts of its image
+     * that aren't transparent, unless its hitArea is set to something else.
+     *
+     * ```js
+     * if (player.touching(coin)) {
+     *     score += 1
+     *     coin.goToRandom()
+     * }
+     *
+     * if (player.touching(enemies)) {
+     *     print('Ouch!')
+     * }
+     * ```
+     * @param other Another object, or a list of objects. null and undefined (like a variable
+     * set to null after destroying its object) are never touching.
+     */
+    touching(other: Collidable | readonly Collidable[] | null | undefined): boolean
 
     /** Radius of the rectangle's corners. Set to 0 to remove rounding and use default sharp corners. */
     cornerRadius: number

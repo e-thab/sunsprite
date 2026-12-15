@@ -13,13 +13,15 @@ export default {}
 
 	<DocSection id="content-1">
 		<p>Adds mouse interaction to an object: whether it can be dragged, the cursor shown while hovering it, and a handler for each mouse event. A handler is registered by calling its method with a function; onMouse() registers several at once.</p>
+
+		<p>Every mouse event, along with mouseOver, mouseDown, dragging and the hover cursor, uses the object's hitArea (see <DocLink to="api/traits/collidable" />) to decide whether the mouse is over it. For a sprite that's the shape of its image, so the transparent parts of a sprite don't respond to the mouse, and a click there goes to whatever is underneath. When objects overlap, only the one in front gets the event.</p>
 	</DocSection>
 
 	<DocProperties>
 		<DocProperty name="draggable" type="boolean">Whether this object can be dragged with the mouse.</DocProperty>
 		<DocProperty name="cursor" type="Cursor">The cursor shown when the mouse is over this object.</DocProperty>
-		<DocProperty name="mouseOver" type="boolean" readonly>Whether the cursor is currently hovering over this object, even if another object is on top of it. Works whether or not this object has any mouse actions registered.</DocProperty>
-		<DocProperty name="mouseDown" type="boolean" readonly>Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. Works whether or not this object has any mouse actions registered.</DocProperty>
+		<DocProperty name="mouseOver" type="boolean" readonly>Whether the cursor is currently hovering over this object, even if another object is on top of it. Works whether or not this object has any mouse actions registered. Uses the object's hitArea, so the transparent parts of a sprite's image don't count.</DocProperty>
+		<DocProperty name="mouseDown" type="boolean" readonly>Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. Works whether or not this object has any mouse actions registered. Uses the object's hitArea, like mouseOver.</DocProperty>
 	</DocProperties>
 
 	<DocMethods>
@@ -42,4 +44,6 @@ export default {}
 		<DocMethod signature="onScroll(action?: ScrollAction): void">Captures scroll events while hovering over this object.</DocMethod>
 		<DocMethod signature="resetCursor(): void">Set this object's hover cursor back to the default pointer.</DocMethod>
 	</DocMethods>
+
+	<DocRelated :paths="['api/globals/mouse', 'api/traits/collidable']" />
 </template>

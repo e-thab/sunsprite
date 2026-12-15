@@ -28,7 +28,7 @@
 import {
     positionableApi,
     positionablePropsTypeDef, sizablePropsTypeDef, rotatablePropsTypeDef, viewablePropsTypeDef, interactablePropsTypeDef, alignablePropsTypeDef, alignableScreenSpaceDeclaration, anchorDeclaration,
-    fillablePropsTypeDef, outlinablePropsTypeDef,
+    fillablePropsTypeDef, outlinablePropsTypeDef, collidablePropsTypeDef, hitAreaShapeDeclaration,
     spritePropsFields, spritePropsOmitted, spriteMembers, tintModeNameDeclaration, blendModeNameDeclaration,
     rectanglePropsFields, rectanglePropsOmitted, rectangleMembers,
     circlePropsFields, circlePropsOmitted, circleMembers,
@@ -82,6 +82,9 @@ export interface VersionedApiConstants {
     anchorDeclaration?: string
     fillablePropsTypeDef: string
     outlinablePropsTypeDef: string
+    // Optional, as is hitAreaShapeDeclaration: snapshots cut before touching() existed don't export them.
+    collidablePropsTypeDef?: string
+    hitAreaShapeDeclaration?: string
     spritePropsFields: string
     // Optional, as are the other *PropsOmitted: snapshots cut before
     // class-level @default tags reached the declarations don't export them.
@@ -275,6 +278,8 @@ ${v.alignableScreenSpaceDeclaration ?? ''}
 ${v.anchorDeclaration ?? ''}
 ${v.fillablePropsTypeDef ?? `declare type FillableProps = {}`}
 ${v.outlinablePropsTypeDef ?? `declare type OutlinableProps = {}`}
+${v.collidablePropsTypeDef ?? `declare type CollidableProps = {}`}
+${v.hitAreaShapeDeclaration ?? ''}
 `,
 
 // Types (hand-written — not derived from source; frozen per version, see libTypes.ts)
@@ -725,7 +730,7 @@ export {}`
 export const apiLib = buildApiLib({
     positionableApi,
     positionablePropsTypeDef, sizablePropsTypeDef, rotatablePropsTypeDef, viewablePropsTypeDef, interactablePropsTypeDef, alignablePropsTypeDef, alignableScreenSpaceDeclaration, anchorDeclaration,
-    fillablePropsTypeDef, outlinablePropsTypeDef,
+    fillablePropsTypeDef, outlinablePropsTypeDef, collidablePropsTypeDef, hitAreaShapeDeclaration,
     spritePropsFields, spritePropsOmitted, spriteMembers, tintModeNameDeclaration, blendModeNameDeclaration,
     rectanglePropsFields, rectanglePropsOmitted, rectangleMembers,
     circlePropsFields, circlePropsOmitted, circleMembers,

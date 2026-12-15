@@ -1,4 +1,5 @@
-import type { GameObjectProps } from "./mixins/index"
+import type { GameObjectProps, HitAreaShape, ImageHitArea } from "./mixins/index"
+import { _frameMask } from "./imageHitArea"
 import { scene, resizeReactors } from "./core"
 import GameObject from "./GameObject"
 import { _imageSourceStatus, _imageUrl, type ImageSource } from "./assets"
@@ -12,7 +13,6 @@ import { _hexStringToColor } from "./Colors"
  * Simplified sprite class, mimics WoofJS style
  * 
  * TODO:
- *  - flipX / flipY
  *  - scaleX / scaleY ?
  *  - pivot / anchor ?
  *  - distanceTo
@@ -130,6 +130,16 @@ type SpriteProps = GameObjectProps & {
      * @default `'normal'`
      */
     blendMode?: BlendModeName
+    /**
+     * Whether the sprite's image is mirrored left to right. The sprite stays in the same place.
+     * @default `false`
+     */
+    flipX?: boolean
+    /**
+     * Whether the sprite's image is mirrored top to bottom. The sprite stays in the same place.
+     * @default `false`
+     */
+    flipY?: boolean
 }
 
 /**
@@ -164,6 +174,8 @@ export default class Sprite extends GameObject {
         if (props?.tintBottomRight !== undefined) this.tintBottomRight = props.tintBottomRight
         if (props?.tintMode !== undefined) this.tintMode = props.tintMode
         if (props?.blendMode !== undefined) this.blendMode = props.blendMode
+        if (props?.flipX !== undefined) this.flipX = props.flipX
+        if (props?.flipY !== undefined) this.flipY = props.flipY
         // Set mixin props
         this._initMixins(props)
         
@@ -232,6 +244,61 @@ export default class Sprite extends GameObject {
         this._sprite.setTexture(key)
         if (keepWidth) this.width = this._width
         if (keepHeight) this.height = this._height
+    }
+
+    /** Whether the sprite's image is mirrored left to right. The sprite stays in the same place. */
+    get flipX(): boolean {
+        return this._sprite.flipX
+    }
+    set flipX(flip: boolean) {
+        this._sprite.setFlipX(!!flip)
+    }
+
+    /** Whether the sprite's image is mirrored top to bottom. The sprite stays in the same place. */
+    get flipY(): boolean {
+        return this._sprite.flipY
+    }
+    set flipY(flip: boolean) {
+        this._sprite.setFlipY(!!flip)
+    }
+
+    /** Collidable override: sprites touch with their image's shape unless their hitArea is set otherwise. */
+    _defaultHitArea(): HitAreaShape {
+        return 'image'
+    }
+
+    /** Collidable override: sprites can use an 'image' hit area. */
+    _hasImage(): boolean {
+        return true
+    }
+
+    /**
+     * Collidable override: this sprite's current frame's opaque pixels, or null to use its
+     * bounds while it shows a placeholder (no src, a missing image, or one still loading) or
+     * when its pixels can't be read.
+     */
+    _imageHitArea(): ImageHitArea | null {
+        const sprite = this._sprite
+        const frame = sprite.frame
+        const key = frame?.texture?.key
+        if (!frame || key === '__MISSING' || key === '__DEFAULT') return null
+
+        const mask = _frameMask(frame)
+        if (!mask) return null
+
+        // Image pixels to Phaser local space the way Phaser's sprite renderer places them: a
+        // trimmed frame is offset inside its untrimmed size, and flipping mirrors within that
+        return {
+            mask,
+            toLocal: (x, y) => {
+                const frameX = x + frame.x
+                const frameY = y + frame.y
+                return {
+                    x: (sprite.flipX ? frame.realWidth - frameX : frameX) - sprite.displayOriginX,
+                    y: (sprite.flipY ? frame.realHeight - frameY : frameY) - sprite.displayOriginY,
+                }
+            },
+        }
     }
 
     /**

@@ -26,7 +26,7 @@ new UI.Line(options?: LineProps)</pre></DocSnippet>
 	<DocSection id="content-2">
 		<p>Since a UI object is always on the screen, <code>pinned</code> is always true, and <code>pin()</code> and <code>unpin()</code> do nothing. Pinning is for a world object that only needs to stick to the screen for a while.</p>
 
-		<p>Positions passed to a UI object are screen positions. When you pass it a world object instead, it uses where that object appears on the screen: <code>arrow.lookAt(planet)</code> points a UI arrow at a world planet, and <code>tag.goTo(enemy, 'bottomCenter')</code> puts a UI tag over an enemy. <code>distanceTo</code> and <code>orbit</code> work the same way, and so does the <DocLink to="api/globals/mouse" />.</p>
+		<p>Positions passed to a UI object are screen positions. When you pass it a world object instead, it uses where that object appears on the screen: <code>arrow.lookAt(planet)</code> points a UI arrow at a world planet, and <code>tag.goTo(enemy, 'bottomCenter')</code> puts a UI tag over an enemy. <code>distanceTo</code> and <code>orbit</code> work the same way, and so does the <DocLink to="api/globals/mouse" />. So does <code>touching()</code>: a UI object and a world object touch when they overlap on the screen, so a UI crosshair can check <code>crosshair.touching(enemy)</code>.</p>
 	</DocSection>
 
 	<DocProperties>

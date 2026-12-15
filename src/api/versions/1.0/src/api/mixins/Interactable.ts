@@ -521,25 +521,56 @@ export function Interactable<Base extends Class<{x: number, y: number}>>(base: B
             // scene.input.setDraggable(this._refObj, draggable)
         }
 
-        /** Whether the cursor is currently hovering over this object, even if another object is on top of it. */
+        /**
+         * Whether the cursor is currently hovering over this object, even if another object is on top of it.
+         * Uses the object's hitArea, so the transparent parts of a sprite's image don't count.
+         */
         get mouseOver(): boolean {
             const obj = this._refObj
             if (!obj || !obj.visible || !mouse?.isOnScreen) return false
 
             const pointer = mouse._pointer
-            const world = this._camera().getWorldPoint(pointer.x, pointer.y)
-            // Into the object's local (unscaled, unrotated) space, as Phaser's own hit test does,
-            // so rotation, scale, flip, origin, and parent containers are all accounted for
-            const local = obj.getWorldTransformMatrix().applyInverse(world.x, world.y)
-            const x = local.x + obj.displayOriginX
-            const y = local.y + obj.displayOriginY
-
-            // Respect a custom hit area if input is enabled and one was set
-            if (obj.input?.hitArea) return obj.input.hitAreaCallback(obj.input.hitArea, x, y, obj)
-            return x >= 0 && y >= 0 && x < obj.width && y < obj.height
+            const point = this._camera().getWorldPoint(pointer.x, pointer.y)
+            return this._hitTest(point.x, point.y)
         }
 
-        /** Whether the cursor is over this object while any mouse button is held, even if another object is on top of it. */
+        /**
+         * Whether a point in the Phaser coordinates of the camera this object is drawn by is over
+         * it. Everything mouse-related goes through here: mouseOver and mouseDown directly, and
+         * Phaser's own input (clicks, hover, drags, cursors) through the hit area callback that
+         * _setInteractive installs. mixins/Collidable.ts overrides it to test the object's
+         * hitArea, so mouse input matches touching(); this fallback just tests its bounds.
+         */
+        _hitTest(x: number, y: number): boolean {
+            const obj = this._refObj
+            if (!obj) return false
+
+            // Into the object's local (unscaled, unrotated) space, as Phaser's own hit test does,
+            // so rotation, scale, origin, and parent containers are all accounted for
+            const local = obj.getWorldTransformMatrix().applyInverse(x, y)
+            const localX = local.x + obj.displayOriginX
+            const localY = local.y + obj.displayOriginY
+            return localX >= 0 && localY >= 0 && localX < obj.width && localY < obj.height
+        }
+
+        /**
+         * Phaser's hit area callback for this object. Phaser calls it with the pointer already in
+         * the object's local space, measured from its top left corner (see Phaser's
+         * InputManager.hitTest and pointWithinHitArea), so this maps it back to camera
+         * coordinates for _hitTest. The hit area Phaser passes along is ignored: _hitTest always
+         * reads the object's current size, image and hitArea.
+         */
+        _inputHitAreaCallback = (_hitArea: unknown, x: number, y: number): boolean => {
+            const obj = this._refObj
+            if (!obj) return false
+            const point = obj.getWorldTransformMatrix().transformPoint(x - obj.displayOriginX, y - obj.displayOriginY, { x: 0, y: 0 })
+            return this._hitTest(point.x, point.y)
+        }
+
+        /**
+         * Whether the cursor is over this object while any mouse button is held, even if another object is on top of it.
+         * Uses the object's hitArea, like mouseOver.
+         */
         get mouseDown(): boolean {
             return !!mouse?.anyButtonDown && this.mouseOver
         }
@@ -575,7 +606,9 @@ export function Interactable<Base extends Class<{x: number, y: number}>>(base: B
             if (!this._refObj) return
 
             if (!this._isInteractive) {
-                this._refObj.setInteractive()
+                // Phaser wants a hit area shape, but _inputHitAreaCallback never reads it
+                const bounds = new Phaser.Geom.Rectangle(0, 0, this._refObj.width, this._refObj.height)
+                this._refObj.setInteractive(bounds, this._inputHitAreaCallback)
                 this._isInteractive = true
             }
             scene.input.setDraggable(this._refObj, this._draggable)

@@ -1,11 +1,11 @@
-// import type { Touchable } from "./types"
-import { Sizable, Positionable, Rotatable, Viewable, Interactable, Timeable, Alignable, Orientable, Destructible, type GameObjectProps } from "./mixins"
+import { Sizable, Positionable, Rotatable, Viewable, Interactable, Timeable, Alignable, Orientable, Destructible, Collidable, type GameObjectProps } from "./mixins"
 
 /**
  * General type for most objects actually rendered in the game. Saves the trouble of
  * typing out Sizable(Positionable(Rotatable(... every time
  */
 export default abstract class GameObject extends
+    Collidable(
     Viewable(
     Interactable(
     Orientable(
@@ -20,7 +20,7 @@ export default abstract class GameObject extends
             // props, this constructor needs the args in order for concrete object
             // constructors to pass their props object argument to each component constructor.
         }
-    }))))))))) {
+    })))))))))) {
 
     constructor() {
         // This constructor would also need to receive args and pass the props object to super
@@ -34,14 +34,6 @@ export default abstract class GameObject extends
         this._initInteractable(props)
         this._initViewable(props)
         this._initRotatable(props)
+        this._initCollidable(props)
     }
-    
-    // touching(other: Touchable): boolean {
-    //     return !(
-    //         this.right < other.left ||
-    //         this.left > other.right ||
-    //         this.top < other.bottom ||
-    //         this.bottom > other.top
-    //     )
-    // }
 }

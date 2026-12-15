@@ -20,9 +20,13 @@ export type OutlinableProps = {
 export function Outlinable<Base extends Class>(base: Base) {
     return class Outlinable extends base {
         _refObj?: Phaser.GameObjects.Shape
+        // All three are undefined while the object has no outline, and all three are set
+        // (missing ones filled from _outlineDefaults) while it has one. Only setOutline() and
+        // clearOutline() write them, so the individual setters always build on the outline
+        // that's currently shown instead of starting from 0.
         _outlineColor?: string
-        _outlineAlpha?: number = 0
-        _outlineWidth?: number = 0
+        _outlineAlpha?: number
+        _outlineWidth?: number
 
         constructor(...args: any[]) {
             super()
@@ -31,9 +35,7 @@ export function Outlinable<Base extends Class>(base: Base) {
         _initOutlinable(props?: OutlinableProps) {
             // If any one outline prop is provided, display an outline with any non-provided set to defaults
             if (props?.outlineColor || props?.outlineWidth || props?.outlineAlpha) {
-                this.outlineColor = props.outlineColor ?? _outlineDefaults.outlineColor
-                this.outlineWidth = props.outlineWidth ?? _outlineDefaults.outlineWidth
-                this.outlineAlpha = props.outlineAlpha ?? _outlineDefaults.outlineAlpha
+                this.setOutline(props.outlineColor, props.outlineWidth, props.outlineAlpha)
             }
         }
 
@@ -49,16 +51,12 @@ export function Outlinable<Base extends Class>(base: Base) {
         set outlineColor(color: Optional<string>) {
             // Clear outline if undefined or null provided
             if (color === undefined || color === null) {
-                this._outlineColor = undefined
                 this.clearOutline()
                 return
             }
 
-            // Use width/alpha defaults if not already defined
-            this._outlineColor = color
-            const width = this._outlineWidth ?? _outlineDefaults.outlineWidth
-            const alpha = this._outlineAlpha ?? _outlineDefaults.outlineAlpha
-            this.setOutline(color, width, alpha)
+            // Keeps the current width/alpha, or uses defaults if there's no outline yet
+            this.setOutline(color, this._outlineWidth, this._outlineAlpha)
         }
 
         /** Outline width/thickness. 0 when the object has no outline. */
@@ -66,11 +64,8 @@ export function Outlinable<Base extends Class>(base: Base) {
             return this._outlineWidth ?? 0
         }
         set outlineWidth(width: number) {
-            // Use color/alpha defaults if not already defined
-            this._outlineWidth = width
-            const color = this._outlineColor ?? _outlineDefaults.outlineColor
-            const alpha = this._outlineAlpha ?? _outlineDefaults.outlineAlpha
-            this.setOutline(color, width, alpha)
+            // Keeps the current color/alpha, or uses defaults if there's no outline yet
+            this.setOutline(this._outlineColor, width, this._outlineAlpha)
         }
 
         /** 
@@ -81,11 +76,8 @@ export function Outlinable<Base extends Class>(base: Base) {
             return this._outlineAlpha ?? 0
         }
         set outlineAlpha(alpha: number) {
-            // Use color/width defaults if not already defined
-            this._outlineAlpha = alpha
-            const color = this._outlineColor ?? _outlineDefaults.outlineColor
-            const width = this._outlineWidth ?? _outlineDefaults.outlineWidth
-            this.setOutline(color, width, alpha)
+            // Keeps the current color/width, or uses defaults if there's no outline yet
+            this.setOutline(this._outlineColor, this._outlineWidth, alpha)
         }
 
         /** Remove rectangle's outline; fill will stay visible if it was already. */
@@ -111,11 +103,14 @@ export function Outlinable<Base extends Class>(base: Base) {
                 return
             }
 
-            const phaserColor = color === undefined ? 0x000000 : Phaser.Display.Color.HexStringToColor(color).color
+            this._outlineColor = color ?? _outlineDefaults.outlineColor
+            this._outlineWidth = width ?? _outlineDefaults.outlineWidth
+            this._outlineAlpha = alpha ?? _outlineDefaults.outlineAlpha
+
             this._refObj.setStrokeStyle(
-                width ?? _outlineDefaults.outlineWidth,
-                phaserColor,
-                alpha ?? _outlineDefaults.outlineAlpha,
+                this._outlineWidth,
+                Phaser.Display.Color.HexStringToColor(this._outlineColor).color,
+                this._outlineAlpha,
             )
         }
     }

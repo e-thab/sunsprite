@@ -1,6 +1,7 @@
-import { Alignable, Destructible, Fillable, Interactable, Orientable, Outlinable, Positionable, Rotatable, Sizable, Timeable, Viewable, type ShapeProps } from "./mixins";
+import { Alignable, Collidable, Destructible, Fillable, Interactable, Orientable, Outlinable, Positionable, Rotatable, Sizable, Timeable, Viewable, type ShapeProps } from "./mixins";
 
 export default abstract class Shape extends
+    Collidable(
     Fillable(
     Outlinable(
     Viewable(
@@ -15,7 +16,7 @@ export default abstract class Shape extends
         constructor() {
 
         }
-    }))))))))))) {
+    })))))))))))) {
     
     constructor() {
         super()
@@ -68,5 +69,6 @@ export default abstract class Shape extends
         this._initRotatable(props)
         this._initFillable(props)
         this._initOutlinable(props)
+        this._initCollidable(props)
     }
 }
