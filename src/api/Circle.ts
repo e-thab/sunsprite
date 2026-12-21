@@ -1,4 +1,4 @@
-import type { HitAreaShape, ShapeProps } from "./mixins"
+import type { HitAreaKind, ShapeProps } from "./mixins"
 import { resizeReactors, scene } from "@api/core"
 import Phaser from 'phaser'
 import Shape from "./Shape"
@@ -81,14 +81,14 @@ export default class Circle extends Shape {
         return 0
     }
 
-    /** Collidable override: circles touch as circles unless their hitArea is set otherwise. */
-    _defaultHitArea(): HitAreaShape {
+    /** Collidable override: circles touch as circles. */
+    _ownShape(): HitAreaKind {
         return 'circle'
     }
 
     /**
      * Shape override, uses setRadius to consistently resize geometry. Mouse input follows the
-     * circle by itself: it tests the 'circle' hitArea (see Interactable._hitTest).
+     * circle by itself: it tests the 'circle' shape (see Interactable._hitTest).
      */
     _redraw() {
         this._circle.setRadius(this._radius * this._scale)

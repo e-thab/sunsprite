@@ -1,4 +1,4 @@
-import type { GameObjectProps, HitAreaShape, ImageHitArea } from "./mixins"
+import type { GameObjectProps, HitAreaKind, ImageHitArea } from "./mixins"
 import { _frameMask } from "./imageHitArea"
 import { scene, resizeReactors } from "@api/core"
 import GameObject from "@api/GameObject"
@@ -262,14 +262,9 @@ export default class Sprite extends GameObject {
         this._sprite.setFlipY(!!flip)
     }
 
-    /** Collidable override: sprites touch with their image's shape unless their hitArea is set otherwise. */
-    _defaultHitArea(): HitAreaShape {
+    /** Collidable override: sprites touch with their image's shape. */
+    _ownShape(): HitAreaKind {
         return 'image'
-    }
-
-    /** Collidable override: sprites can use an 'image' hit area. */
-    _hasImage(): boolean {
-        return true
     }
 
     /**

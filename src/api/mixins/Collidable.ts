@@ -1,32 +1,27 @@
 import type { Class } from "@mixins/shared"
 import type { ReferenceObject } from "@api/types"
-import { camera } from "@api/core"
+import { camera, uiCamera } from "@api/core"
 import { currentLocation } from "@api/moduleRunner"
 import Output from "@/sandbox/output"
 import type { FrameMask } from "@api/imageHitArea"
 import Phaser from "phaser"
 
 /**
- * The shape touching() checks against. 'rectangle' covers this object's whole bounds, and
- * 'circle' is the largest circle that fits inside them (an oval, if the object isn't square).
- * 'image', for sprites only, is the exact shape of the sprite's image: just its pixels that
- * aren't transparent.
+ * The shape an object's own hit area takes, matching how it's drawn: 'rectangle' covers its
+ * whole bounds, 'circle' is the largest circle that fits inside them (an oval, if the object
+ * isn't square), and 'image' is just the pixels of a sprite's image that aren't transparent.
+ * Internal: each kind of object picks its own (see _ownShape), and users change what an object
+ * touches with by giving it another object as its hitArea.
  */
-export type HitAreaShape = 'rectangle' | 'circle' | 'image'
-
-const HIT_AREA_SHAPES: readonly HitAreaShape[] = ['rectangle', 'circle', 'image']
-
-function isHitAreaShape(value: unknown): value is HitAreaShape {
-    return HIT_AREA_SHAPES.includes(value as HitAreaShape)
-}
+export type HitAreaKind = 'rectangle' | 'circle' | 'image'
 
 export type CollidableProps = {
     /**
-     * The shape touching() checks against: 'rectangle', 'circle', or, for sprites, 'image'.
-     * Sprites use 'image', circles use 'circle', and everything else uses 'rectangle' unless
-     * this is set.
+     * The object whose shape touching() and the mouse use for this one. Another object, like a
+     * hidden Rectangle, gives this one a hit area of that object's size and shape, wherever that
+     * object is. It doesn't move, turn or resize along with this one.
      */
-    hitArea?: HitAreaShape
+    hitArea?: Collidable
 }
 
 type Point = { x: number, y: number }
@@ -94,7 +89,8 @@ export function Collidable<Base extends Class<{
 }>>(base: Base) {
     return class Collidable extends base {
         _refObj?: ReferenceObject
-        _hitArea?: HitAreaShape
+        /** The object whose shape is used instead of this one's, if any. */
+        _hitArea?: Collidable
 
         constructor(...args: any[]) {
             super()
@@ -105,44 +101,58 @@ export function Collidable<Base extends Class<{
         }
 
         /**
-         * The shape touching() checks against: 'rectangle', 'circle', or, for sprites, 'image'.
-         * Sprites use 'image', circles use 'circle', and everything else uses 'rectangle' unless
-         * this is set.
+         * The object whose shape touching() and the mouse use for this one. By default it's this
+         * object itself, so a sprite touches with its image, a circle as a circle, and a
+         * rectangle or label with its whole box.
+         *
+         * Setting it to another object, often a hidden one, uses that object's size and shape
+         * instead, wherever that object is. It doesn't move, turn or resize along with this one.
+         * If it's destroyed, this object goes back to using its own shape. resetHitArea() does
+         * that too.
+         *
+         * While it's this object itself, changing hitArea's properties changes this object.
+         *
+         * ```js
+         * // Grows when hovered, but only its original area responds to the mouse
+         * const button = new Rectangle({ width: 50, height: 50 })
+         * button.hitArea = new Rectangle({ width: 50, height: 50, visible: false })
+         * button.onMouseEnter(() => button.scale = 1.5)
+         * button.onMouseExit(() => button.scale = 1)
+         * ```
          */
-        get hitArea(): HitAreaShape {
-            return this._hitArea ?? this._defaultHitArea()
+        get hitArea(): Collidable {
+            const hitArea = this._hitArea
+            return hitArea && !hitArea.isDestroyed ? hitArea : this
         }
-        set hitArea(shape: HitAreaShape) {
-            // null/undefined go back to the default for this kind of object
-            if (shape === undefined || shape === null) {
+        set hitArea(other: Collidable) {
+            // Setting it to null/undefined or to this object itself are other ways to reset it
+            if (other === undefined || other === null || other === this) {
                 this._hitArea = undefined
                 return
             }
-
-            const name = typeof shape === 'string' ? shape.toLowerCase() : shape
-            if (!isHitAreaShape(name)) {
-                Output.runtimeWarning(`Invalid hitArea, must be one of: ['rectangle', 'circle', 'image']. Ignoring this command.`, currentLocation())
+            if (!_isCollidable(other)) {
+                Output.runtimeWarning(`hitArea must be an object like a Rectangle, Circle, Sprite or Label. Ignoring this command.`, currentLocation())
                 return
             }
-            if (name === 'image' && !this._hasImage()) {
-                Output.runtimeWarning(`Only sprites can use an 'image' hitArea. Ignoring this command.`, currentLocation())
+            if (other.isDestroyed) {
+                Output.runtimeWarning(`A destroyed object can't be used as a hitArea. Ignoring this command.`, currentLocation())
                 return
             }
-            this._hitArea = name
+            this._hitArea = other
         }
 
-        /** The hitArea used when none is set. Sprite.ts and Circle.ts override it. */
-        _defaultHitArea(): HitAreaShape {
+        /** Go back to using this object's own shape for touching() and the mouse, instead of its hitArea's. */
+        resetHitArea() {
+            this._hitArea = undefined
+        }
+
+        /** The shape this object's own hit area takes. Sprite.ts and Circle.ts override it. */
+        _ownShape(): HitAreaKind {
             return 'rectangle'
         }
 
-        /** Whether this kind of object has an image to use as an 'image' hit area. Sprite.ts overrides it. */
-        _hasImage(): boolean {
-            return false
-        }
-
         /**
-         * This object's image for an 'image' hit area, or null to fall back to 'rectangle' (no
+         * This object's image for an 'image' shape, or null to fall back to 'rectangle' (no
          * image yet, or one whose pixels can't be read). Sprite.ts overrides it.
          */
         _imageHitArea(): ImageHitArea | null {
@@ -153,7 +163,7 @@ export function Collidable<Base extends Class<{
          * Whether this object's hit area overlaps another object's, or any of a list of objects'.
          * Objects that are hidden or fully transparent still count. A UI object and a world object
          * touch when they overlap on the screen. A sprite only touches with the parts of its image
-         * that aren't transparent, unless its hitArea is set to something else.
+         * that aren't transparent, unless its hitArea is set to another object.
          *
          * ```js
          * if (player.touching(coin)) {
@@ -171,7 +181,7 @@ export function Collidable<Base extends Class<{
         touching(other: Collidable | readonly Collidable[] | null | undefined): boolean {
             if (other === null || other === undefined) return false
             if (Array.isArray(other)) return other.some(item => this.touching(item))
-            if (typeof (other as Collidable)._placedHitArea !== 'function') {
+            if (!_isCollidable(other)) {
                 throw new TypeError(`touching() needs another object, like a Sprite, Label, Rectangle or Circle, or a list of them`)
             }
 
@@ -179,22 +189,28 @@ export function Collidable<Base extends Class<{
             if (target === this || this.isDestroyed || target.isDestroyed) return false
             if (!this._refObj || !target._refObj) return false
 
-            // Objects in the same space are compared in their own Phaser coordinates. When a UI
-            // object meets a world object, the UI one is moved into the world camera's Phaser
-            // coordinates: wherever it currently appears over the world.
-            const mixed = this._ui !== target._ui
-            const ours = this._placedHitArea(mixed && this._ui)
-            const theirs = target._placedHitArea(mixed && target._ui)
-            return _hitAreasOverlap(ours, theirs)
+            // Two UI objects are compared in the UI camera's Phaser coordinates, and anything else
+            // in the world camera's. A UI object meeting a world object is moved to wherever it
+            // currently appears over the world.
+            const inUI = this._ui && target._ui
+            return _hitAreasOverlap(this._placedHitArea(inUI), target._placedHitArea(inUI))
         }
 
         /**
-         * This object's hit area in its camera's Phaser coordinates, or, with `toWorld` (only
-         * used for UI objects), in the world camera's. Built from the same transform matrix and
-         * bounds Phaser draws and hit-tests with, so rotation, scale, origin and parent
-         * containers are all accounted for.
+         * This object's hit area in the UI camera's Phaser coordinates (`inUI`) or the world
+         * camera's, whichever of them this object is drawn by. Built from the same transform
+         * matrix and bounds Phaser draws and hit-tests with, so rotation, scale, origin and
+         * parent containers are all accounted for. When hitArea is another object, this is
+         * that object's own shape, so nothing about this one's transform affects it, and that
+         * object's own hitArea doesn't either.
          */
-        _placedHitArea(toWorld: boolean): PlacedHitArea {
+        _placedHitArea(inUI: boolean): PlacedHitArea {
+            return this.hitArea._placedOwnShape(inUI)
+        }
+
+        /** This object's own shape, placed the way _placedHitArea describes, ignoring its hitArea. */
+        _placedOwnShape(inUI: boolean): PlacedHitArea {
+            const shape = this._ownShape()
             const obj = this._refObj
             _tempMatrix ??= new Phaser.GameObjects.Components.TransformMatrix()
             _tempParentMatrix ??= new Phaser.GameObjects.Components.TransformMatrix()
@@ -202,11 +218,12 @@ export function Collidable<Base extends Class<{
 
             const place = (localX: number, localY: number): Point => {
                 const point = matrix.transformPoint(localX, localY, { x: 0, y: 0 }) as Point
-                return toWorld ? this._uiToWorldPhaser(point) : point
+                if (this._ui === inUI) return point
+                return inUI ? this._worldToUIPhaser(point) : this._uiToWorldPhaser(point)
             }
 
             // Falls through to 'rectangle' while there's no readable image
-            if (this.hitArea === 'image') {
+            if (shape === 'image') {
                 const image = this._imageHitArea()
                 if (image) return _placeImage(image, (x, y) => {
                     const local = image.toLocal(x, y)
@@ -224,7 +241,7 @@ export function Collidable<Base extends Class<{
             const ex = { x: acrossRight.x - corner.x, y: acrossRight.y - corner.y }
             const ey = { x: acrossDown.x - corner.x, y: acrossDown.y - corner.y }
 
-            if (this.hitArea !== 'circle') {
+            if (shape !== 'circle') {
                 return {
                     kind: 'polygon',
                     points: [
@@ -261,12 +278,11 @@ export function Collidable<Base extends Class<{
         /**
          * Interactable override: tests the point against this object's hit area, so mouseOver
          * (and mouseDown) agree with touching(): pixel-perfect for a sprite's 'image' hit area.
-         * The point is in this object's own camera's Phaser coordinates, the same space
-         * _placedHitArea places it in without `toWorld`.
+         * The point is in this object's own camera's Phaser coordinates.
          */
         _hitTest(x: number, y: number): boolean {
             if (!this._refObj || this.isDestroyed) return false
-            return _contains(this._placedHitArea(false), x, y)
+            return _contains(this._placedHitArea(this._ui), x, y)
         }
 
         /**
@@ -282,11 +298,24 @@ export function Collidable<Base extends Class<{
                 y: -world.y + camera.height / 2 * camera.zoom,
             }
         }
+
+        /** The reverse of _uiToWorldPhaser, for a world object used as a UI object's hitArea. */
+        _worldToUIPhaser(point: Point): Point {
+            const screen = camera._worldToScreen(this._fromPhaserPoint(point.x, point.y))
+            return {
+                x: screen.x + uiCamera.width / 2,
+                y: -screen.y + uiCamera.height / 2,
+            }
+        }
     }
 }
 
 /** Instance type of any object that has the Collidable mixin applied */
 export type Collidable = InstanceType<ReturnType<typeof Collidable>>
+
+function _isCollidable(value: unknown): value is Collidable {
+    return typeof (value as Collidable | null | undefined)?._placedHitArea === 'function'
+}
 
 /**
  * Places an image hit area through `place` (image pixel to compared space), which is affine, so

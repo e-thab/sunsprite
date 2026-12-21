@@ -28,7 +28,7 @@
 import {
     positionableApi,
     positionablePropsTypeDef, sizablePropsTypeDef, rotatablePropsTypeDef, viewablePropsTypeDef, interactablePropsTypeDef, alignablePropsTypeDef, alignableScreenSpaceDeclaration, anchorDeclaration,
-    fillablePropsTypeDef, outlinablePropsTypeDef, collidablePropsTypeDef, hitAreaShapeDeclaration,
+    fillablePropsTypeDef, outlinablePropsTypeDef, collidablePropsTypeDef,
     spritePropsFields, spritePropsOmitted, spriteMembers, tintModeNameDeclaration, blendModeNameDeclaration,
     rectanglePropsFields, rectanglePropsOmitted, rectangleMembers,
     circlePropsFields, circlePropsOmitted, circleMembers,
@@ -82,7 +82,8 @@ export interface VersionedApiConstants {
     anchorDeclaration?: string
     fillablePropsTypeDef: string
     outlinablePropsTypeDef: string
-    // Optional, as is hitAreaShapeDeclaration: snapshots cut before touching() existed don't export them.
+    // Optional: snapshots cut before touching() existed don't export it. hitAreaShapeDeclaration
+    // (the 'rectangle' | 'circle' | 'image' modes hitArea once took) is only exported by 1.0.
     collidablePropsTypeDef?: string
     hitAreaShapeDeclaration?: string
     spritePropsFields: string
@@ -730,7 +731,7 @@ export {}`
 export const apiLib = buildApiLib({
     positionableApi,
     positionablePropsTypeDef, sizablePropsTypeDef, rotatablePropsTypeDef, viewablePropsTypeDef, interactablePropsTypeDef, alignablePropsTypeDef, alignableScreenSpaceDeclaration, anchorDeclaration,
-    fillablePropsTypeDef, outlinablePropsTypeDef, collidablePropsTypeDef, hitAreaShapeDeclaration,
+    fillablePropsTypeDef, outlinablePropsTypeDef, collidablePropsTypeDef,
     spritePropsFields, spritePropsOmitted, spriteMembers, tintModeNameDeclaration, blendModeNameDeclaration,
     rectanglePropsFields, rectanglePropsOmitted, rectangleMembers,
     circlePropsFields, circlePropsOmitted, circleMembers,

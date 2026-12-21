@@ -76,20 +76,25 @@ forever(() =&gt; {
 	</DocSnippet>
 
 	<DocSection id="hit-areas" title="Hit Areas">
-		<p>What counts as touching depends on each object's <code>hitArea</code>: the shape <code>touching()</code> checks.</p>
+		<p>What counts as touching depends on each object's hit area, which matches how it looks:</p>
 		<ul>
-			<li>A sprite uses <code>'image'</code>, the exact shape of its image. Only the pixels you can see count, not the transparent space around or inside the picture, so two round sprites in square images only touch when the circles meet.</li>
-			<li>A circle uses <code>'circle'</code>.</li>
-			<li>Labels and rectangles use <code>'rectangle'</code>, their whole box.</li>
+			<li>A sprite touches with the exact shape of its image. Only the pixels you can see count, not the transparent space around or inside the picture, so two round sprites in square images only touch when the circles meet.</li>
+			<li>A circle touches as a circle.</li>
+			<li>Labels and rectangles touch with their whole box.</li>
 		</ul>
-		<p>You can change it. Setting a sprite's hitArea to <code>'circle'</code> or <code>'rectangle'</code> makes it touch with that shape instead of its image's. For a spiky enemy, <code>'circle'</code> gives the player a little room to dodge between the spikes. For a pickup, <code>'rectangle'</code> makes it easier to grab.</p>
-		<p>Hit areas turn, scale and flip along with the object, so a spinning sprite touches with its current shape.</p>
+		<p>You can change it by setting <code>hitArea</code> to another object, usually a hidden one. Then that object's shape counts instead. For a spiky enemy, a circle a little smaller than the image gives the player room to dodge between the spikes. For a pickup, a bigger rectangle makes it easier to grab.</p>
+		<p>The hit area object doesn't follow the one using it. If that object moves, move its hit area too. <code>resetHitArea()</code> goes back to the object's own shape.</p>
 	</DocSection>
 
 	<DocSnippet>
-<pre>const spikes = new Sprite({ src: 'spikes.png', hitArea: 'circle' })
-const key = new Sprite({ src: 'key.png', x: 100 })
-key.hitArea = 'rectangle'</pre>
+<pre>const spikes = new Sprite({ src: 'spikes.png' })
+const spikesArea = new Circle({ radius: 20, visible: false })
+spikes.hitArea = spikesArea
+
+forever(() =&gt; {
+    spikes.x += 1
+    spikesArea.position = spikes.position
+})</pre>
 	</DocSnippet>
 
 	<DocSection id="good-to-know" title="Good to Know">

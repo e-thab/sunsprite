@@ -18,7 +18,7 @@ type GameObjectProps = PositionableProps & SizableProps & RotatableProps & Inter
 type ShapeProps = GameObjectProps & FillableProps & OutlinableProps
 
 /** Any object touching() can check against: a Sprite, Label, Rectangle or Circle, or the UI version of one. */
-type Collidable = { touching(other: Collidable | readonly Collidable[] | null | undefined): boolean }
+type Collidable = Sprite | Label | Rectangle | Circle | UI.Sprite | UI.Label | UI.Rectangle | UI.Circle
 
 // TODO: Hide from API?
 declare namespace LibVars {

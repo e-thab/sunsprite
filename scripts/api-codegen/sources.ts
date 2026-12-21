@@ -152,8 +152,6 @@ export const TYPE_ALIASES = [
     { file: apiPath('mixins', 'Alignable.ts'), name: 'AlignableScreenSpace' },
     // The worldSpace getter's type on UI objects (mixins/ScreenSpaced.ts).
     { file: apiPath('mixins', 'Alignable.ts'), name: 'AlignableWorldSpace' },
-    // The hitArea getter's type on everything composing Collidable.
-    { file: apiPath('mixins', 'Collidable.ts'), name: 'HitAreaShape' },
 ] as const
 
 /**
