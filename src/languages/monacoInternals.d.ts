@@ -13,11 +13,12 @@ declare module 'monaco-editor/esm/vs/common/initialize.js' {
 }
 
 declare module 'monaco-editor/esm/vs/language/typescript/tsWorker.js' {
-	import type { Diagnostic, LanguageService } from 'typescript'
+	import type { CompletionInfo, Diagnostic, LanguageService } from 'typescript'
 
 	export class TypeScriptWorker {
 		constructor(ctx: unknown, createData: unknown)
 		getLanguageService(): LanguageService
 		getSemanticDiagnostics(fileName: string): Promise<Diagnostic[]>
+		getCompletionsAtPosition(fileName: string, position: number): Promise<CompletionInfo | undefined>
 	}
 }

@@ -5,8 +5,9 @@ import { TypeScriptWorker } from 'monaco-editor/esm/vs/language/typescript/tsWor
 import { typescript as ts } from 'monaco-editor/esm/vs/language/typescript/lib/typescriptServices.js'
 // Type-only: a value import would bundle a second copy of the whole compiler
 // into this worker, next to the one Monaco's tsWorker.js already carries.
-import type { Diagnostic, Node, SemanticClassificationFormat } from 'typescript'
+import type { CompletionInfo, Diagnostic, Node, SemanticClassificationFormat } from 'typescript'
 import { rewordFunctionNotPrintable } from './diagnosticWording'
+import { naturalSortKey } from './naturalSortKey'
 
 // SemanticClassificationFormat.TwentyTwenty, spelled out for the reason above.
 const TWENTY_TWENTY_FORMAT = '2020' as SemanticClassificationFormat.TwentyTwenty
@@ -24,6 +25,23 @@ const TWENTY_TWENTY_FORMAT = '2020' as SemanticClassificationFormat.TwentyTwenty
 // proxy, which forwards any method name it's asked for.
 
 class SunspriteTypeScriptWorker extends TypeScriptWorker {
+	/**
+	 * Monaco's own completions, ordered so numbered names sort by value:
+	 * Red50, Red100, ... Red950 instead of Red100, ... Red400, Red50, Red500.
+	 * Monaco sorts by sortText before label, and TypeScript gives every entry
+	 * of the same kind the same sortText (a priority like "11"), so the label
+	 * decides, compared as plain text. Appending the name with each run of
+	 * digits zero-padded keeps TypeScript's priority groups first and makes
+	 * the numbers compare by value within them.
+	 */
+	override async getCompletionsAtPosition(fileName: string, position: number): Promise<CompletionInfo | undefined> {
+		const info = await super.getCompletionsAtPosition(fileName, position)
+		for (const entry of info?.entries ?? []) {
+			entry.sortText += ' ' + naturalSortKey(entry.name)
+		}
+		return info
+	}
+
 	/** Monaco's own semantic diagnostics, with some of TypeScript's wording replaced by clearer messages. */
 	override async getSemanticDiagnostics(fileName: string): Promise<Diagnostic[]> {
 		const diagnostics = await super.getSemanticDiagnostics(fileName)

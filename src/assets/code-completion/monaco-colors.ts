@@ -1,5 +1,6 @@
 import * as monaco from 'monaco-editor'
 import { SCRIPT_MONACO_LANGUAGES } from '@/languages/monacoLanguages'
+import { naturalSortKey } from '@/languages/naturalSortKey'
 import Colors from '@/api/Colors'
 
 // Monaco's own built-in color provider (registered for every language) only
@@ -220,6 +221,9 @@ monaco.languages.registerCompletionItemProvider(SCRIPT_MONACO_LANGUAGES, {
 				// doubles as the value shown beside the name in the row.
 				detail: hex,
 				insertText: name,
+				// Without one Monaco sorts by label as plain text, putting
+				// Red50 between Red400 and Red500.
+				sortText: naturalSortKey(name),
 				range,
 			})
 		}
