@@ -965,6 +965,40 @@ function load(keyOrFiles: string | Record<string, string>, url?: string, type?: 
 	return _loadFile(scene, keyOrFiles as string, url as string, type)
 }
 
+/** Phaser's alpha bit in GameObject.renderFlags, cleared while an object's alpha is 0 (components/Alpha.js). */
+const _PHASER_ALPHA_FLAG = 2
+
+/**
+ * Internal. Whether a Phaser object, and every container it's in, would render if its alpha
+ * weren't 0: the same test as GameObject.willRender, minus the alpha bit.
+ */
+function _rendersIgnoringAlpha(obj: Phaser.GameObjects.GameObject, camera: Phaser.Cameras.Scene2D.Camera): boolean {
+	// Phaser's typings leave these out of DisplayList | Layer, but GameObject.willRender reads them
+	const list = obj.displayList as { active?: boolean, willRender(camera: Phaser.Cameras.Scene2D.Camera): boolean } | null
+	const listWillRender = list?.active ? list.willRender(camera) : true
+	return listWillRender
+		&& (obj.renderFlags | _PHASER_ALPHA_FLAG) === Phaser.GameObjects.GameObject.RENDER_MASK
+		&& !(obj.cameraFilter !== 0 && (obj.cameraFilter & camera.id))
+}
+
+/**
+ * Internal. Phaser only gives input to objects that will render (InputManager.inputCandidate
+ * checks willRender), which leaves out objects with alpha 0. In sunsprite a transparent object
+ * still takes mouse input, and only visible = false opts out, so this swaps in the same check
+ * with alpha ignored. Every run builds a new Phaser.Game, so it's installed again in create().
+ */
+function _installInputCandidate(input: Phaser.Input.InputPlugin) {
+	// Private in Phaser, so it's missing from the typings
+	const manager = input.manager as unknown as { inputCandidate: (gameObject: Phaser.GameObjects.GameObject, camera: Phaser.Cameras.Scene2D.Camera) => boolean }
+	manager.inputCandidate = (gameObject: Phaser.GameObjects.GameObject, camera: Phaser.Cameras.Scene2D.Camera): boolean => {
+		if (!gameObject.input?.enabled || !_rendersIgnoringAlpha(gameObject, camera)) return false
+		for (let parent = gameObject.parentContainer; parent; parent = parent.parentContainer) {
+			if (!_rendersIgnoringAlpha(parent, camera)) return false
+		}
+		return true
+	}
+}
+
 /**
  * API utility
  */
@@ -1124,6 +1158,8 @@ class UserScene extends Scene {
 		// Set poll always to allow cursors to change when pointer isn't moving
 		this.input.setPollAlways()
 		this.input.setDefaultCursor('url(cursors/default.cur), default')
+		// Let objects with alpha 0 (but still visible) take mouse input
+		_installInputCandidate(this.input)
 
 		/* 
 		 * Capturing Phaser pointer events

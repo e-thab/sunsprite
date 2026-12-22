@@ -38,11 +38,11 @@ function shiftUp(start: number, step: number = 1): number {
 }
 
 export type ViewableProps = {
-    /** Transparency, decimal value that ranges from 0.0 (transparent) to 1.0 (opaque). */
+    /** Transparency, decimal value that ranges from 0.0 (transparent) to 1.0 (opaque). Fully transparent objects still respond to the mouse. */
     alpha?: number
     /** The render order. Objects with higher layer values will show in front of objects with lower values. */
     layer?: number
-    /** Whether this object is currently visible. */
+    /** Whether this object is currently visible. Hidden objects don't respond to the mouse. */
     visible?: boolean
 }
 
@@ -87,7 +87,7 @@ export function Viewable<Base extends Class>(base: Base) {
             }
         }
 
-        /** Transparency, decimal value that ranges from 0.0 (transparent) to 1.0 (opaque). */
+        /** Transparency, decimal value that ranges from 0.0 (transparent) to 1.0 (opaque). Fully transparent objects still respond to the mouse. */
         get alpha(): number {
             return this._alpha
         }
@@ -106,7 +106,7 @@ export function Viewable<Base extends Class>(base: Base) {
             if (this._refObj) this._refObj.setDepth(layer)
         }
 
-        /** Whether this object is currently visible. */
+        /** Whether this object is currently visible. Hidden objects don't respond to the mouse. */
         get visible(): boolean {
             return this._visible
         }
