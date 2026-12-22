@@ -344,9 +344,10 @@ export function Alignable<Base extends Class<{
     _scalePinned: boolean
     _pinScale(): void
     _unpinScale(): void
-    // From Rotatable; the object is drawn at (_rotation - _rotationOffset) degrees
-    _rotation: number
-    _rotationOffset: number
+    // From Rotatable; the angle the object is drawn at, in degrees (rotation - rotationOffset)
+    _drawnRotation(): number
+    // From Parentable; a child hands pin() over to its topmost parent
+    _pinTopmostParent(): boolean
 }>>(base: Base) {
     return class Alignable extends base {
         constructor(...args: any[]) {
@@ -394,6 +395,8 @@ export function Alignable<Base extends Class<{
          * ```
          */
         pin() {
+            // A child goes where its parent takes it, so pinning one pins the whole group instead
+            if (this._pinTopmostParent()) return
             this._pinPosition()
             this._pinScale()
         }
@@ -409,7 +412,7 @@ export function Alignable<Base extends Class<{
          * any rotation (circles) override this to return 0.
          */
         _boundsRadians(): number {
-            return deg2rad(this._rotation - this._rotationOffset)
+            return deg2rad(this._drawnRotation())
         }
 
         /**

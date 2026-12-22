@@ -21,7 +21,19 @@ export type PositionableProps = {
     pinned?: boolean
 }
 
-export function Positionable<Base extends Class>(base: Base) {
+type Point = { x: number, y: number }
+
+/** What Positionable needs from Parentable, which is composed inside it. */
+type ParentLink = {
+    _parent?: {
+        _localToWorld(x: number, y: number): Point
+        _worldToLocal(x: number, y: number): Point
+    }
+    _holdUpdates(update: () => void): void
+    _propagate(): void
+}
+
+export function Positionable<Base extends Class<ParentLink>>(base: Base) {
     return class Positionable extends base {
         _refObj?: ReferenceObject
         _x: number = 0
@@ -60,8 +72,7 @@ export function Positionable<Base extends Class>(base: Base) {
 
         /** Horizontal position in the world. */
         get x(): number {
-            if (this._positionPinned) return camera._screenToWorldX(this._pinnedX)
-            return this._x
+            return this._worldXY().x
         }
         set x(x: number) {
             this._setX(x)
@@ -70,8 +81,7 @@ export function Positionable<Base extends Class>(base: Base) {
 
         /** Vertical position in the world. */
         get y(): number {
-            if (this._positionPinned) return camera._screenToWorldY(this._pinnedY)
-            return this._y
+            return this._worldXY().y
         }
         set y(y: number) {
             this._setY(y)
@@ -125,8 +135,8 @@ export function Positionable<Base extends Class>(base: Base) {
 
         _pinPosition() {
             if (this._positionPinned) return
-            this._pinnedX = camera._worldToScreenX(this._x)
-            this._pinnedY = camera._worldToScreenY(this._y)
+            this._pinnedX = camera._worldToScreenX(this.x)
+            this._pinnedY = camera._worldToScreenY(this.y)
             this._positionPinned = true
             pinReactors.add(this._syncPinnedPosition)
         }
@@ -140,16 +150,58 @@ export function Positionable<Base extends Class>(base: Base) {
             pinReactors.delete(this._syncPinnedPosition)
         }
 
-        /** Stores a new world x, as a screen offset if pinned. Doesn't update the Phaser object. */
+        /**
+         * World position, worked out from wherever it's stored: as a screen offset while pinned,
+         * as an offset in the parent's frame while it has one, or as-is.
+         */
+        _worldXY(): Point {
+            if (this._positionPinned) {
+                return { x: camera._screenToWorldX(this._pinnedX), y: camera._screenToWorldY(this._pinnedY) }
+            }
+            if (this._parent) return this._parent._localToWorld(this._x, this._y)
+            return { x: this._x, y: this._y }
+        }
+
+        /**
+         * Stores a new world x, keeping the world y: as a screen offset if pinned, or as a local
+         * position with a parent. Doesn't update the Phaser object.
+         */
         _setX(x: number) {
             if (this._positionPinned) this._pinnedX = camera._worldToScreenX(x)
+            // In a rotated parent's frame, moving along world x changes both local values
+            else if (this._parent) ({ x: this._x, y: this._y } = this._parent._worldToLocal(x, this.y))
             else this._x = x
         }
 
-        /** Stores a new world y, as a screen offset if pinned. Doesn't update the Phaser object. */
+        /**
+         * Stores a new world y, keeping the world x: as a screen offset if pinned, or as a local
+         * position with a parent. Doesn't update the Phaser object.
+         */
         _setY(y: number) {
             if (this._positionPinned) this._pinnedY = camera._worldToScreenY(y)
+            else if (this._parent) ({ x: this._x, y: this._y } = this._parent._worldToLocal(this.x, y))
             else this._y = y
+        }
+
+        /** Parentable's hook: stores a new world position without updating the Phaser object. */
+        _setWorldXY(x: number, y: number) {
+            this._setX(x)
+            this._setY(y)
+        }
+
+        /** Parentable's hook for local.x/y/position: relative to the parent, or world without one. */
+        _localXY(): Point {
+            return this._parent ? { x: this._x, y: this._y } : this._worldXY()
+        }
+
+        _setLocalXY(x: number, y: number) {
+            if (this._parent) {
+                this._x = x
+                this._y = y
+                this._updatePosition()
+            } else {
+                this.position = new Vector2(x, y)
+            }
         }
 
         /**
@@ -280,19 +332,24 @@ export function Positionable<Base extends Class>(base: Base) {
         }
 
         _updatePosition() {
-            this._updateX()
-            this._updateY()
+            // Children are moved once, after both, rather than after each
+            this._holdUpdates(() => {
+                this._updateX()
+                this._updateY()
+            })
         }
 
         _updateX() {
             // if (this._refObj) this._refObj.x = this.x + app.screen.width / 2 - camera.x
             if (this._refObj) this._refObj.x = this.x + camera.width / 2 * camera.zoom
             // if (this._refObj) console.log(`setting actual x to ${this.x + screen.width / 2 - camera.x}`)
+            this._propagate()
         }
 
         _updateY() {
             // if (this._refObj) this._refObj.y = -this.y + app.screen.height / 2 + camera.y
             if (this._refObj) this._refObj.y = -this.y + camera.height / 2 * camera.zoom
+            this._propagate()
         }
     }
 }

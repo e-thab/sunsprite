@@ -218,7 +218,7 @@ export default class Label extends GameObject {
     _alignedOffset(): [number, number] {
         const ax = this.width * ALIGN_X_OFFSETS[this._alignH]
         const ay = this.height * ALIGN_Y_OFFSETS[this._alignV]
-        const radians = deg2rad(this._rotation - this._rotationOffset)
+        const radians = deg2rad(this._drawnRotation())
         const cos = Math.cos(radians)
         const sin = Math.sin(radians)
         return [ax * cos - ay * sin, ax * sin + ay * cos]
@@ -297,6 +297,8 @@ export default class Label extends GameObject {
      * Remove this object from the game. Does not automatically destroy any variables
      * it might be assigned to or remove it from any arrays it might belong to. You'll
      * have to do that yourself.
+     * 
+     * Any children it has (objects with this one as their parent) are destroyed along with it.
      * 
      * If you need to destroy a variable, set it to null. e.g.
      * let variable = new Sprite()

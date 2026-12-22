@@ -84,6 +84,8 @@ export function Interactable<Base extends Class<{x: number, y: number}>>(base: B
         _lastLeftClickTime: number = 0
         _lastDragFrame: number = -1
         _isInteractive: boolean = false
+        // From Parentable: a parent's mouse area takes in its children's (see _groupHitTest)
+        declare _children?: Interactable[]
 
         constructor(...args: any[]) {
             super()
@@ -524,6 +526,8 @@ export function Interactable<Base extends Class<{x: number, y: number}>>(base: B
         /**
          * Whether the cursor is currently hovering over this object, even if another object is on top of it.
          * Uses the object's hitArea, so the transparent parts of a sprite's image don't count.
+         *
+         * Its children (and their children, etc.) count as part of it, unless they're hidden.
          */
         get mouseOver(): boolean {
             const obj = this._refObj
@@ -531,7 +535,27 @@ export function Interactable<Base extends Class<{x: number, y: number}>>(base: B
 
             const pointer = mouse._pointer
             const point = this._camera().getWorldPoint(pointer.x, pointer.y)
-            return this._hitTest(point.x, point.y)
+            return this._groupHitTest(point.x, point.y, true)
+        }
+
+        /**
+         * _hitTest for this object and its children: a group answers to the mouse as one object,
+         * so clicking a ship's flame clicks the ship, and moving from the ship onto its flame
+         * doesn't count as leaving it. Hidden children don't count, and neither do their own
+         * children.
+         * @param includeInteractive Count children with mouse actions of their own too. Phaser's
+         * input leaves them out, so a child with its own onClick gets its clicks itself, even
+         * where it sits under its parent. mouseOver counts them, being a question about shape.
+         */
+        _groupHitTest(x: number, y: number, includeInteractive: boolean): boolean {
+            if (this._hitTest(x, y)) return true
+            if (!this._children) return false
+            for (const child of this._children) {
+                if (!child._refObj?.visible) continue
+                if (child._isInteractive && !includeInteractive) continue
+                if (child._groupHitTest(x, y, includeInteractive)) return true
+            }
+            return false
         }
 
         /**
@@ -564,7 +588,7 @@ export function Interactable<Base extends Class<{x: number, y: number}>>(base: B
             const obj = this._refObj
             if (!obj) return false
             const point = obj.getWorldTransformMatrix().transformPoint(x - obj.displayOriginX, y - obj.displayOriginY, { x: 0, y: 0 })
-            return this._hitTest(point.x, point.y)
+            return this._groupHitTest(point.x, point.y, false)
         }
 
         /**

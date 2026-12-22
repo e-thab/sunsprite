@@ -58,8 +58,14 @@ export function Viewable<Base extends Class>(base: Base) {
         _layer: number = 0
         _visible: boolean = true
 
+        /** True between creation and the first frame, while _queueShow keeps the Phaser object hidden. */
         _queueShowWaiting: boolean = false
-        _queueShowCanceled: boolean = false
+
+        // From Parentable, on the objects that compose it (lines don't). A parent's alpha and
+        // visibility apply on top of its children's own.
+        declare _parent?: { _drawnAlpha(): number, _drawnVisible(): boolean }
+        declare _propagate?: () => void
+        declare _isDestroyed?: boolean
 
         constructor(...args: any[]) {
             super()
@@ -76,24 +82,50 @@ export function Viewable<Base extends Class>(base: Base) {
             // Visible objects may flicker on create without this delay
             if (!this._refObj) return
 
-            if (this.visible) {
-                this._refObj.setVisible(false)
-                this._queueShowWaiting = true
-                new Promise(resolve => setTimeout(resolve, 0)).then(() => {
-                    this._refObj.setVisible(!this._queueShowCanceled)
-                    this._queueShowWaiting = false
-                    this._queueShowCanceled = false
-                })
-            }
+            this._queueShowWaiting = true
+            this._updateRefVisible()
+            new Promise(resolve => setTimeout(resolve, 0)).then(() => {
+                this._queueShowWaiting = false
+                // Shown or not by whatever visible (and any parent's) says by now
+                if (!this._isDestroyed) this._updateRefVisible()
+            })
         }
 
-        /** Transparency, decimal value that ranges from 0.0 (transparent) to 1.0 (opaque). Fully transparent objects still respond to the mouse. */
+        /**
+         * Transparency, decimal value that ranges from 0.0 (transparent) to 1.0 (opaque). Fully transparent objects still respond to the mouse.
+         *
+         * This is the object's own alpha. With a parent, it's drawn at its own alpha times its
+         * parent's, so fading a parent fades its children too, without changing their alpha.
+         */
         get alpha(): number {
             return this._alpha
         }
         set alpha(alpha: number) {
             this._alpha = alpha
-            if (this._refObj) this._refObj.setAlpha(alpha)
+            this._updateRefAlpha()
+            this._propagate?.()
+        }
+
+        /** The alpha this object is drawn at: its own, times its parent's (and theirs, and so on). */
+        _drawnAlpha(): number {
+            return this._alpha * (this._parent?._drawnAlpha() ?? 1)
+        }
+
+        /** Whether this object is drawn: it's visible, and so are its parent, its parent's parent, etc. */
+        _drawnVisible(): boolean {
+            return this._visible && (this._parent?._drawnVisible() ?? true)
+        }
+
+        _updateRefAlpha() {
+            if (this._refObj) this._refObj.setAlpha(this._drawnAlpha())
+        }
+
+        /**
+         * Shows or hides the Phaser object. Mouse input follows it (see core.ts's
+         * _installInputCandidate), so a hidden parent's children don't respond to the mouse either.
+         */
+        _updateRefVisible() {
+            if (this._refObj) this._refObj.setVisible(!this._queueShowWaiting && this._drawnVisible())
         }
 
         // Update for phaser
@@ -106,31 +138,29 @@ export function Viewable<Base extends Class>(base: Base) {
             if (this._refObj) this._refObj.setDepth(layer)
         }
 
-        /** Whether this object is currently visible. Hidden objects don't respond to the mouse. */
+        /**
+         * Whether this object is currently visible. Hidden objects don't respond to the mouse.
+         *
+         * This is the object's own setting. Hiding a parent hides its children too, without
+         * changing their visible: they show again when the parent does.
+         */
         get visible(): boolean {
             return this._visible
         }
         set visible(visible: boolean) {
             this._visible = visible
-
-            if (this._refObj) {
-                if (visible) {
-                    this.show()
-                } else {
-                    this.hide()
-                }
-            }
+            this._updateRefVisible()
+            this._propagate?.()
         }
 
-        /** Show this object. */
+        /** Show this object. Same as setting `visible = true`. */
         show() {
-            if (this._refObj) this._refObj.setVisible(true)
+            this.visible = true
         }
 
-        /** Hide this object. */
+        /** Hide this object. Same as setting `visible = false`. */
         hide() {
-            if (this._queueShowWaiting) this._queueShowCanceled = true
-            if (this._refObj) this._refObj.setVisible(false)
+            this.visible = false
         }
 
         /** Send this object to layer above the current top layer, placing it in front of all other objects. */

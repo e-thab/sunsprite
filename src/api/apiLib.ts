@@ -28,7 +28,7 @@
 import {
     positionableApi,
     positionablePropsTypeDef, sizablePropsTypeDef, rotatablePropsTypeDef, viewablePropsTypeDef, interactablePropsTypeDef, alignablePropsTypeDef, alignableScreenSpaceDeclaration, anchorDeclaration,
-    fillablePropsTypeDef, outlinablePropsTypeDef, collidablePropsTypeDef,
+    fillablePropsTypeDef, outlinablePropsTypeDef, collidablePropsTypeDef, parentablePropsTypeDef, localSpaceDeclaration, groupBoundsDeclaration,
     spritePropsFields, spritePropsOmitted, spriteMembers, tintModeNameDeclaration, blendModeNameDeclaration,
     rectanglePropsFields, rectanglePropsOmitted, rectangleMembers,
     circlePropsFields, circlePropsOmitted, circleMembers,
@@ -86,6 +86,11 @@ export interface VersionedApiConstants {
     // (the 'rectangle' | 'circle' | 'image' modes hitArea once took) is only exported by 1.0.
     collidablePropsTypeDef?: string
     hitAreaShapeDeclaration?: string
+    // Optional, as are localSpaceDeclaration and groupBoundsDeclaration: snapshots cut before
+    // parenting existed don't export them.
+    parentablePropsTypeDef?: string
+    localSpaceDeclaration?: string
+    groupBoundsDeclaration?: string
     spritePropsFields: string
     // Optional, as are the other *PropsOmitted: snapshots cut before
     // class-level @default tags reached the declarations don't export them.
@@ -281,6 +286,9 @@ ${v.fillablePropsTypeDef ?? `declare type FillableProps = {}`}
 ${v.outlinablePropsTypeDef ?? `declare type OutlinableProps = {}`}
 ${v.collidablePropsTypeDef ?? `declare type CollidableProps = {}`}
 ${v.hitAreaShapeDeclaration ?? ''}
+${v.parentablePropsTypeDef ?? `declare type ParentableProps = {}`}
+${v.localSpaceDeclaration ?? ''}
+${v.groupBoundsDeclaration ?? ''}
 `,
 
 // Types (hand-written — not derived from source; frozen per version, see libTypes.ts)
@@ -731,7 +739,7 @@ export {}`
 export const apiLib = buildApiLib({
     positionableApi,
     positionablePropsTypeDef, sizablePropsTypeDef, rotatablePropsTypeDef, viewablePropsTypeDef, interactablePropsTypeDef, alignablePropsTypeDef, alignableScreenSpaceDeclaration, anchorDeclaration,
-    fillablePropsTypeDef, outlinablePropsTypeDef, collidablePropsTypeDef,
+    fillablePropsTypeDef, outlinablePropsTypeDef, collidablePropsTypeDef, parentablePropsTypeDef, localSpaceDeclaration, groupBoundsDeclaration,
     spritePropsFields, spritePropsOmitted, spriteMembers, tintModeNameDeclaration, blendModeNameDeclaration,
     rectanglePropsFields, rectanglePropsOmitted, rectangleMembers,
     circlePropsFields, circlePropsOmitted, circleMembers,

@@ -22,7 +22,7 @@ export default {}
 	</DocProperties>
 
 	<DocMethods>
-		<DocMethod signature="destroy(): void">Remove this object from the game. Does not clear any variables it is assigned to or remove it from any arrays it belongs to.</DocMethod>
+		<DocMethod signature="destroy(): void">Remove this object from the game, along with its children. Does not clear any variables it is assigned to or remove it from any arrays it belongs to.</DocMethod>
 	</DocMethods>
 
 	<DocSnippet title="Example">

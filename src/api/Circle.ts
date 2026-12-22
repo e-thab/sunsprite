@@ -59,7 +59,7 @@ export default class Circle extends Shape {
      * to match, and radius to width/2.
      */
     get width(): number {
-        return this._radius * 2 * this._scale
+        return this._radius * 2 * this.scale
     }
     set width(width: number) {
         this.radius = this._unscaled(width) / 2
@@ -91,6 +91,6 @@ export default class Circle extends Shape {
      * circle by itself: it tests the 'circle' shape (see Interactable._hitTest).
      */
     _redraw() {
-        this._circle.setRadius(this._radius * this._scale)
+        this._circle.setRadius(this._radius * this.scale)
     }
 }

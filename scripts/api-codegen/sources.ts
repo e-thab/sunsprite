@@ -30,6 +30,7 @@ export const MIXINS = [
     { file: apiPath('mixins', 'Timeable.ts'), typeName: undefined, functionName: 'Timeable' },
     { file: apiPath('mixins', 'Destructible.ts'), typeName: undefined, functionName: 'Destructible' },
     { file: apiPath('mixins', 'Collidable.ts'), typeName: 'CollidableProps', functionName: 'Collidable' },
+    { file: apiPath('mixins', 'Parentable.ts'), typeName: 'ParentableProps', functionName: 'Parentable' },
     // Shape-only, composed by Shape.ts rather than GameObject.ts — so they
     // reach Rectangle/Circle through `extends Shape`, not a mixin chain the
     // class itself writes out. Still listed here like any other mixin:
@@ -152,6 +153,10 @@ export const TYPE_ALIASES = [
     { file: apiPath('mixins', 'Alignable.ts'), name: 'AlignableScreenSpace' },
     // The worldSpace getter's type on UI objects (mixins/ScreenSpaced.ts).
     { file: apiPath('mixins', 'Alignable.ts'), name: 'AlignableWorldSpace' },
+    // The local getter's type on everything composing Parentable.
+    { file: apiPath('mixins', 'Parentable.ts'), name: 'LocalSpace' },
+    // The groupBounds getter's type, also from Parentable.
+    { file: apiPath('mixins', 'Parentable.ts'), name: 'GroupBounds' },
 ] as const
 
 /**

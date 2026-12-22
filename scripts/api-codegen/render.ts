@@ -18,6 +18,7 @@ const MIXIN_EXPORT_NAME: Record<string, string> = {
     Fillable: 'fillable',
     Outlinable: 'outlinable',
     Collidable: 'collidable',
+    Parentable: 'parentable',
     ScreenSpaced: 'screenSpaced',
 }
 

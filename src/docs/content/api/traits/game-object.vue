@@ -15,7 +15,7 @@ export default {}
 		<p>GameObject is not a trait a user constructs directly — it is the composition of every trait below, and is what Sprite, Rectangle, Circle, and Label are all built from. Rectangle and Circle go through Shape, which adds Fillable and Outlinable on top of this set. Line, VLine, and HLine compose a smaller, direct subset of these traits instead of GameObject as a whole — see each class’s own "Composed From" section.</p>
 	</DocSection>
 
-	<DocMixins :paths="['api/traits/positionable', 'api/traits/alignable', 'api/traits/sizable', 'api/traits/rotatable', 'api/traits/viewable', 'api/traits/interactable', 'api/traits/timeable', 'api/traits/destructible', 'api/traits/collidable']" />
+	<DocMixins :paths="['api/traits/positionable', 'api/traits/alignable', 'api/traits/sizable', 'api/traits/rotatable', 'api/traits/viewable', 'api/traits/interactable', 'api/traits/timeable', 'api/traits/destructible', 'api/traits/collidable', 'api/traits/parentable']" />
 
 	<DocProperties>
 		<DocProperty name="x" type="number" from="api/traits/positionable">Horizontal position in the world.</DocProperty>
@@ -40,12 +40,12 @@ export default {}
 		<DocProperty name="centerRight" type="Vector2" from="api/traits/alignable">Position at the vertical center of the right edge of this object.</DocProperty>
 		<DocProperty name="width" type="number" from="api/traits/sizable">Horizontal size in pixels.</DocProperty>
 		<DocProperty name="height" type="number" from="api/traits/sizable">Vertical size in pixels.</DocProperty>
-		<DocProperty name="scale" type="number" from="api/traits/sizable">Factor to multiply size by. Setting scale to 2 will double its size; 0.5 will halve it.</DocProperty>
+		<DocProperty name="scale" type="number" from="api/traits/sizable">Factor to multiply size by. Setting scale to 2 will double its size; 0.5 will halve it. A parent's scale passes down to its children, so this is the scale it's drawn at, its parent's included; local.scale is its scale relative to its parent.</DocProperty>
 		<DocProperty name="rotation" type="number" from="api/traits/rotatable">Rotation angle in degrees.</DocProperty>
 		<DocProperty name="radians" type="number" from="api/traits/rotatable">Rotation angle in radians.</DocProperty>
-		<DocProperty name="alpha" type="number" from="api/traits/viewable">Transparency, decimal value that ranges from 0.0 (transparent) to 1.0 (opaque).</DocProperty>
+		<DocProperty name="alpha" type="number" from="api/traits/viewable">Transparency, decimal value that ranges from 0.0 (transparent) to 1.0 (opaque). This is the object's own alpha: with a parent, it's drawn at its own alpha times its parent's.</DocProperty>
 		<DocProperty name="layer" type="number" from="api/traits/viewable">The render order. Objects with higher layer values will show in front of objects with lower values.</DocProperty>
-		<DocProperty name="visible" type="boolean" from="api/traits/viewable">Whether this object is currently visible.</DocProperty>
+		<DocProperty name="visible" type="boolean" from="api/traits/viewable">Whether this object is currently visible. This is the object's own setting: hiding a parent hides its children too, without changing their visible.</DocProperty>
 		<DocProperty name="draggable" type="boolean" from="api/traits/interactable">Whether this object can be dragged with the mouse.</DocProperty>
 		<DocProperty name="cursor" type="Cursor" from="api/traits/interactable">The cursor shown when the mouse is over this object.</DocProperty>
 		<DocProperty name="mouseOver" type="boolean" from="api/traits/interactable" readonly>Whether the cursor is currently hovering over this object, even if another object is on top of it. Works whether or not this object has any mouse actions registered. Uses the object's hitArea, so the transparent parts of a sprite's image don't count.</DocProperty>
@@ -54,6 +54,10 @@ export default {}
 		<DocProperty name="ageMs" type="number" from="api/traits/timeable" readonly>How long this object has existed, in milliseconds (not including paused time).</DocProperty>
 		<DocProperty name="isDestroyed" type="boolean" from="api/traits/destructible">Whether this object has been destroyed.</DocProperty>
 		<DocProperty name="hitArea" type="Collidable" from="api/traits/collidable">The object whose shape touching() and the mouse use for this one. By default it's this object itself: a sprite touches with its image, a circle as a circle, and a rectangle or label with its whole box. Set it to another object, often a hidden one, to use that object's size and shape instead, wherever it is; it doesn't move, turn or resize along with this one. While it's this object itself, changing hitArea's properties changes this object.</DocProperty>
+		<DocProperty name="parent" type="Parentable | undefined" from="api/traits/parentable">The object this one moves, turns, scales, fades and hides with, if any. Setting it keeps this object where it is on the screen. Set it to null to remove this object from its parent.</DocProperty>
+		<DocProperty name="children" type="Parentable[]" from="api/traits/parentable" readonly>The objects that have this one as their parent. It's a copy: to change it, use addChild() and removeChild(), or set a child's parent.</DocProperty>
+		<DocProperty name="local" type="LocalSpace" from="api/traits/parentable" readonly>Position, rotation and scale relative to this object's parent, measured along the way the parent is facing. Without a parent, these are the same as this object's own.</DocProperty>
+		<DocProperty name="groupBounds" type="GroupBounds" from="api/traits/parentable" readonly>The box around this object and all its children (and theirs): left, right, top, bottom, width, height and center. Hidden children are left out.</DocProperty>
 	</DocProperties>
 
 	<DocMethods>
@@ -68,8 +72,8 @@ export default {}
 		<DocMethod signature="fitTo(size: { width: number, height: number }): void" from="api/traits/alignable">Resize this object to the largest size that fits inside a width and height, keeping its aspect ratio. It shrinks if it's too big and grows if it's too small, without moving. Passing another object fits this one inside it (inside its bounding box, if it's rotated).</DocMethod>
 		<DocMethod signature="fitToWidth(width: number): void" from="api/traits/alignable">Resize this object to a width, keeping its aspect ratio: its height changes to match. It doesn't move. If it's rotated, the width is its bounding box's.</DocMethod>
 		<DocMethod signature="fitToHeight(height: number): void" from="api/traits/alignable">Resize this object to a height, keeping its aspect ratio: its width changes to match. It doesn't move. If it's rotated, the height is its bounding box's.</DocMethod>
-		<DocMethod signature="show(): void" from="api/traits/viewable">Show this object.</DocMethod>
-		<DocMethod signature="hide(): void" from="api/traits/viewable">Hide this object.</DocMethod>
+		<DocMethod signature="show(): void" from="api/traits/viewable">Show this object. The same as setting visible to true.</DocMethod>
+		<DocMethod signature="hide(): void" from="api/traits/viewable">Hide this object. The same as setting visible to false.</DocMethod>
 		<DocMethod signature="onMouse(actions: MouseInputAction): void" from="api/traits/interactable">Register several mouse handlers at once, as an object whose keys are mouse event names and whose values are the functions to run.</DocMethod>
 		<DocMethod signature="onClick(action?: PointerAction): void" from="api/traits/interactable">Captures any pointer down event, either left or right mouse button.</DocMethod>
 		<DocMethod signature="onRelease(action?: PointerAction): void" from="api/traits/interactable">Captures any pointer release event, either left or right mouse button.</DocMethod>
@@ -88,9 +92,11 @@ export default {}
 		<DocMethod signature="onDragEnd(action?: PointerAction): void" from="api/traits/interactable">Captures the end of the drag event.</DocMethod>
 		<DocMethod signature="onScroll(action?: ScrollAction): void" from="api/traits/interactable">Captures scroll events while hovering over this object.</DocMethod>
 		<DocMethod signature="resetCursor(): void" from="api/traits/interactable">Set this object's hover cursor back to the default pointer.</DocMethod>
-		<DocMethod signature="destroy(): void" from="api/traits/destructible">Remove this object from the game. Does not clear any variables it is assigned to or remove it from any arrays it belongs to.</DocMethod>
+		<DocMethod signature="destroy(): void" from="api/traits/destructible">Remove this object from the game, along with its children. Does not clear any variables it is assigned to or remove it from any arrays it belongs to.</DocMethod>
 		<DocMethod signature="resetHitArea(): void" from="api/traits/collidable">Go back to using this object's own shape for touching() and the mouse, instead of its hitArea's.</DocMethod>
 		<DocMethod signature="touching(other: Collidable | readonly Collidable[] | null | undefined): boolean" from="api/traits/collidable">Whether this object's hit area overlaps another object's, or any of a list of objects'. Hidden objects still count, and a UI object and a world object touch when they overlap on the screen. A sprite only touches with the parts of its image that aren't transparent, unless its hitArea is set to another object.</DocMethod>
+		<DocMethod signature="addChild(child: Parentable): void" from="api/traits/parentable">Make another object a child of this one. It stays where it is on the screen.</DocMethod>
+		<DocMethod signature="removeChild(child: Parentable): void" from="api/traits/parentable">Stop another object from being a child of this one. It stays where it is on the screen.</DocMethod>
 	</DocMethods>
 
 </template>
