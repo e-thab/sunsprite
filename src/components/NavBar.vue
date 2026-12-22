@@ -58,13 +58,12 @@ const isDocsRoute = computed(() => route.name === 'docs')
 
 // The Docs nav button is dual-purpose: inside the editor it toggles the
 // embedded panel (nothing to navigate to — the panel is right there), but
-// everywhere else there's no panel on screen, so it instead navigates to
-// the full-page docs view.
+// everywhere else there's no panel on screen, so it's instead a real link
+// (via `to` in the template, so it can be opened in a new tab) to the
+// full-page docs view.
 function onDocsClick() {
     if (isEditorRoute.value) {
         docsStore.toggle()
-    } else {
-        router.push('/docs')
     }
 }
 
@@ -202,7 +201,7 @@ const projectMenuItems = computed(() => [
         {
             label: 'My Projects',
             icon: 'tabler:folder-filled',
-            onSelect: () => router.push('/projects'),
+            to: '/projects',
         },
         {
             label: 'New Project',
@@ -217,7 +216,7 @@ const projectMenuItems = computed(() => [
         ...(route.name !== 'sandbox' ? [{
             label: 'Sandbox',
             icon: 'tabler:sandbox',
-            onSelect: () => router.push('/sandbox'),
+            to: '/sandbox',
         }] : []),
     ],
 
@@ -226,7 +225,7 @@ const projectMenuItems = computed(() => [
             label: p.name,
             description: timeAgo(p.updatedAt),
             icon: 'material-symbols:shapes',
-            onSelect: () => router.push(`/edit/${p.slug}`),
+            to: `/edit/${p.slug}`,
         }))
         : [{ label: 'No projects yet', disabled: true }],
 ])
@@ -253,13 +252,13 @@ const accountMenuItems: DropdownMenuItem[][] = [
         {
             label: 'My Account',
             icon: 'material-symbols:person',
-            onSelect: () => router.push('/account')
+            to: '/account'
         },
         {
             label: 'My Projects',
             // icon: 'material-symbols:shapes',
             icon: 'tabler:folder-filled',
-            onSelect: () => router.push('/projects')
+            to: '/projects'
         },
     ],
     [
@@ -277,7 +276,7 @@ const accountMenuItems: DropdownMenuItem[][] = [
     <div v-if="!fsStore.fullscreen" id="nav-header" ref="navBarEl" class="bar" :class="$attrs.class">
         <div class="left-group">
             <!-- Sunsprite home button -->
-            <UButton icon="sunsprite:sun" variant="ghost" color="neutral" @click="() => { router.push('/') }" ignore-non-keyboard-focus>
+            <UButton icon="sunsprite:sun" variant="ghost" color="neutral" to="/" ignore-non-keyboard-focus>
                 Sunsprite
             </UButton>
 
@@ -288,17 +287,13 @@ const accountMenuItems: DropdownMenuItem[][] = [
             already has its own prominent entry point to it — everywhere else,
             it's reachable from the Projects dropdown instead (see
             projectMenuItems). -->
-            <UTooltip v-if="route.name === 'home'" text="Sandbox" ignore-non-keyboard-focus>
-                <UButton icon="tabler:sandbox" variant="ghost" color="neutral" @click="() => { router.push('/sandbox') }">Sandbox</UButton>
-            </UTooltip>
+            <UButton v-if="route.name === 'home'" icon="tabler:sandbox" variant="ghost" color="neutral" to="/sandbox">Sandbox</UButton>
 
             <!-- Docs button: toggles the embedded panel in the editor, or
             navigates to the full-page docs view everywhere else. Hidden only
             on the full-page docs view itself, which has no more-docs place
             left to send you. -->
-            <UTooltip v-if="!isDocsRoute" text="Docs" ignore-non-keyboard-focus>
-                <UButton icon="tabler:book-filled" variant="ghost" :color="isEditorRoute && docsStore.isOpen ? 'primary' : 'neutral'" @click="onDocsClick">Docs</UButton>
-            </UTooltip>
+            <UButton v-if="!isDocsRoute" icon="tabler:book-filled" variant="ghost" :color="isEditorRoute && docsStore.isOpen ? 'primary' : 'neutral'" :to="isEditorRoute ? undefined : '/docs'" @click="onDocsClick">Docs</UButton>
 
             <!-- Docs search: only shown in the full-page docs view — the
             panel has its own search box, and everywhere else there's no
@@ -350,15 +345,11 @@ const accountMenuItems: DropdownMenuItem[][] = [
 
         <div class="right-group">
             <UDropdownMenu :items="themeMenuItems">
-                <UTooltip text="Theme" ignore-non-keyboard-focus>
-                    <UButton icon="tabler:palette-filled" variant="ghost" color="neutral">Theme</UButton>
-                </UTooltip>
+                <UButton icon="tabler:palette-filled" variant="ghost" color="neutral">Theme</UButton>
             </UDropdownMenu>
             
             <UDropdownMenu v-if="authStore.isAuthenticated" :items="projectMenuItems" @update:open="onProjectMenuOpenChange">
-                <UTooltip text="My Projects" ignore-non-keyboard-focus>
-                    <UButton icon="tabler:folder-filled" variant="ghost" color="neutral">Projects</UButton>
-                </UTooltip>
+                <UButton icon="tabler:folder-filled" variant="ghost" color="neutral">Projects</UButton>
             </UDropdownMenu>
             <UButton v-else variant="ghost" color="neutral" @click="authStore.openSignIn" ignore-non-keyboard-focus>Sign In</UButton>
 

@@ -120,7 +120,7 @@ onMounted(loadProfile)
 
       <template #footer>
         <div class="account-actions">
-          <UButton variant="ghost" @click="() => { router.push('/projects') }">My Projects</UButton>
+          <UButton variant="ghost" to="/projects">My Projects</UButton>
           <UButton variant="ghost" color="error" @click="onSignOut">Sign out</UButton>
         </div>
       </template>

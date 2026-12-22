@@ -1,25 +1,23 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import type { ButtonProps } from '@nuxt/ui'
 import { useAuthStore } from '@/stores/authStore'
 import { AUTO, Game, GameObjects, Scale, Scene, type Types as PhaserTypes } from 'phaser'
 
-const router = useRouter()
 const authStore = useAuthStore()
 
 const links = computed<ButtonProps[]>(() => [
   {
     label: 'Open Sandbox',
     icon: 'tabler:sandbox',
-    onClick: () => router.push('/sandbox'),
+    to: '/sandbox',
   },
   {
     label: 'Read the Docs',
     icon: 'tabler:book-filled',
     color: 'neutral',
     variant: 'subtle',
-    onClick: () => router.push('/docs'),
+    to: '/docs',
   },
   authStore.isAuthenticated
     ? {
@@ -27,7 +25,7 @@ const links = computed<ButtonProps[]>(() => [
         icon: 'tabler:folder-filled',
         color: 'neutral',
         variant: 'subtle',
-        onClick: () => router.push('/projects'),
+        to: '/projects',
       }
     : {
         label: 'Sign In',

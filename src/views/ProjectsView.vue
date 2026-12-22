@@ -173,7 +173,7 @@ onMounted(async () => {
           </div>
 
           <div class="project-row-info">
-            <UButton variant="soft" @click="() => { router.push(`/edit/${project.slug}`) }" style="font-weight: bold;">
+            <UButton variant="soft" :to="`/edit/${project.slug}`" style="font-weight: bold;">
               {{ project.name }}
             </UButton>
 

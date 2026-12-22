@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { supabase } from '@/utils/supabase'
 import { useFileStore } from '@/stores/fileStore'
 import { useFullscreenStore } from '@/stores/fullscreen'
@@ -23,7 +22,6 @@ const props = defineProps<{
   slug: string
 }>()
 
-const router = useRouter()
 const fileStore = useFileStore()
 const fullscreenStore = useFullscreenStore()
 const themeStore = useThemeStore()
@@ -162,7 +160,7 @@ onBeforeUnmount(() => {
             :icon="isOwner ? 'tabler:pencil-filled' : 'tabler:code'"
             variant="soft"
             :label="isOwner ? 'Edit' : 'View code'"
-            @click="() => { router.push(`/edit/${props.slug}`) }"
+            :to="`/edit/${props.slug}`"
           />
         </div>
       </div>
@@ -211,7 +209,7 @@ onBeforeUnmount(() => {
       <p v-if="status === 'loading'">Loading project&hellip;</p>
       <template v-else>
         <UAlert color="error" variant="subtle" :description="errorMessage" />
-        <UButton variant="ghost" @click="() => { router.push('/') }">Back to Sunsprite</UButton>
+        <UButton variant="ghost" to="/">Back to Sunsprite</UButton>
       </template>
     </div>
   </div>
