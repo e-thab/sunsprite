@@ -20,7 +20,8 @@ export type SizableProps = {
  * own scale times the one it inherits, which is its parent's scale, times a zoom factor while
  * it's pinned. `scale` reads and writes the combined value, like x and rotation do; `_scale`
  * holds the object's own part. Width and height don't pass down, so resizing a parent (a
- * button's background, say) never stretches its children.
+ * button's background, say) never stretches its children. fitTo() is the exception: it resizes
+ * the children too, by the same factor (see Alignable._resizeChildrenBy).
  *
  * Objects drawn by Phaser's own scale (Sprite, Label) keep how far width/height stretched them
  * in _stretchX/_stretchY, apart from scale, so setting scale no longer flattens a stretched

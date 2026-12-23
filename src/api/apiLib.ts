@@ -27,7 +27,7 @@
 // export default api
 import {
     positionableApi,
-    positionablePropsTypeDef, sizablePropsTypeDef, rotatablePropsTypeDef, viewablePropsTypeDef, interactablePropsTypeDef, alignablePropsTypeDef, alignableScreenSpaceDeclaration, anchorDeclaration,
+    positionablePropsTypeDef, sizablePropsTypeDef, rotatablePropsTypeDef, viewablePropsTypeDef, interactablePropsTypeDef, alignablePropsTypeDef, alignableScreenSpaceDeclaration, positionableScreenSpaceDeclaration, anchorDeclaration,
     fillablePropsTypeDef, outlinablePropsTypeDef, collidablePropsTypeDef, parentablePropsTypeDef, localSpaceDeclaration, groupBoundsDeclaration,
     spritePropsFields, spritePropsOmitted, spriteMembers, tintModeNameDeclaration, blendModeNameDeclaration,
     rectanglePropsFields, rectanglePropsOmitted, rectangleMembers,
@@ -36,6 +36,7 @@ import {
     linePropsFields, linePropsOmitted, lineMembers,
     hLinePropsFields, hLinePropsOmitted, hLineMembers,
     vLinePropsFields, vLinePropsOmitted, vLineMembers,
+    groupPropsFields, groupPropsOmitted, groupMembers, groupDoc, uiGroupMembers, uiGroupDoc,
     soundPropsFields, soundMembers, busMembers, busPropsDeclaration, mixerMembers,
     uiSpriteMembers, uiLabelMembers, uiCircleMembers, uiRectangleMembers, uiLineMembers, alignableWorldSpaceDeclaration,
     uiSpriteDoc, uiLabelDoc, uiCircleDoc, uiRectangleDoc, uiLineDoc,
@@ -78,6 +79,8 @@ export interface VersionedApiConstants {
     alignablePropsTypeDef: string
     // Optional: snapshots cut before screenSpace existed don't export it.
     alignableScreenSpaceDeclaration?: string
+    // Optional: only Group's screenSpace uses it, and snapshots cut before groups don't export it.
+    positionableScreenSpaceDeclaration?: string
     // Optional: snapshots cut before the Anchor enum was exposed don't export it.
     anchorDeclaration?: string
     fillablePropsTypeDef: string
@@ -118,6 +121,14 @@ export interface VersionedApiConstants {
     vLinePropsFields: string
     vLinePropsOmitted?: string
     vLineMembers: string
+    // Optional, as are the UI ones: snapshots cut before groups existed don't export them,
+    // and buildApiLib leaves Group and UI.Group out for them.
+    groupPropsFields?: string
+    groupPropsOmitted?: string
+    groupMembers?: string
+    groupDoc?: string
+    uiGroupMembers?: string
+    uiGroupDoc?: string
     soundPropsFields: string
     soundMembers: string
     // Optional: snapshots cut before UI objects existed don't export these, and
@@ -281,6 +292,7 @@ ${v.viewablePropsTypeDef}
 ${v.interactablePropsTypeDef}
 ${v.alignablePropsTypeDef}
 ${v.alignableScreenSpaceDeclaration ?? ''}
+${v.positionableScreenSpaceDeclaration ?? ''}
 ${v.anchorDeclaration ?? ''}
 ${v.fillablePropsTypeDef ?? `declare type FillableProps = {}`}
 ${v.outlinablePropsTypeDef ?? `declare type OutlinableProps = {}`}
@@ -635,6 +647,21 @@ ${v.circleDoc}class Circle {
 ${v.circleMembers}
 }`,
 
+// Group
+v.groupMembers === undefined ? '' : `type GroupProps = ${propsBase('PositionableProps & RotatableProps & ParentableProps', v.groupPropsOmitted)} & {
+${v.groupPropsFields ?? ''}
+}
+
+${v.groupDoc ?? ''}class Group {
+    /**
+     * An invisible parent for a set of objects, which move, turn, scale, fade and hide with it.
+     * @param options The group's initial properties.
+     */
+    constructor(options?: GroupProps)
+
+${v.groupMembers}
+}`,
+
 // UI objects (src/api/UI.ts): each takes its world class's props, less pinned, which a UI
 // object ignores. A namespace rather than globals, so they're reached as UI.Sprite etc.
 v.uiSpriteMembers === undefined ? '' : `
@@ -680,6 +707,12 @@ ${v.uiLineDoc}export class Line {
 
 ${v.uiLineMembers}
 }
+${v.uiGroupMembers === undefined ? '' : `
+${v.uiGroupDoc ?? ''}export class Group {
+    constructor(options?: Omit<GroupProps, 'pinned'>)
+
+${v.uiGroupMembers}
+}`}
 }`,
 
 // Sound
@@ -738,7 +771,7 @@ export {}`
 
 export const apiLib = buildApiLib({
     positionableApi,
-    positionablePropsTypeDef, sizablePropsTypeDef, rotatablePropsTypeDef, viewablePropsTypeDef, interactablePropsTypeDef, alignablePropsTypeDef, alignableScreenSpaceDeclaration, anchorDeclaration,
+    positionablePropsTypeDef, sizablePropsTypeDef, rotatablePropsTypeDef, viewablePropsTypeDef, interactablePropsTypeDef, alignablePropsTypeDef, alignableScreenSpaceDeclaration, positionableScreenSpaceDeclaration, anchorDeclaration,
     fillablePropsTypeDef, outlinablePropsTypeDef, collidablePropsTypeDef, parentablePropsTypeDef, localSpaceDeclaration, groupBoundsDeclaration,
     spritePropsFields, spritePropsOmitted, spriteMembers, tintModeNameDeclaration, blendModeNameDeclaration,
     rectanglePropsFields, rectanglePropsOmitted, rectangleMembers,
@@ -747,6 +780,7 @@ export const apiLib = buildApiLib({
     linePropsFields, linePropsOmitted, lineMembers,
     hLinePropsFields, hLinePropsOmitted, hLineMembers,
     vLinePropsFields, vLinePropsOmitted, vLineMembers,
+    groupPropsFields, groupPropsOmitted, groupMembers, groupDoc, uiGroupMembers, uiGroupDoc,
     soundPropsFields, soundMembers, busMembers, busPropsDeclaration, mixerMembers,
     uiSpriteMembers, uiLabelMembers, uiCircleMembers, uiRectangleMembers, uiLineMembers, alignableWorldSpaceDeclaration,
     uiSpriteDoc, uiLabelDoc, uiCircleDoc, uiRectangleDoc, uiLineDoc,

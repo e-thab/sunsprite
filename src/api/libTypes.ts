@@ -21,10 +21,10 @@ type ShapeProps = GameObjectProps & FillableProps & OutlinableProps
 type Collidable = Sprite | Label | Rectangle | Circle | UI.Sprite | UI.Label | UI.Rectangle | UI.Circle
 
 /**
- * Any object that can be a parent or child: a Sprite, Label, Rectangle or Circle, or the UI version of
- * one. A UI object's parent and children have to be UI objects too.
+ * Any object that can be a parent or child: a Sprite, Label, Rectangle, Circle or Group, or the UI
+ * version of one. A UI object's parent and children have to be UI objects too.
  */
-type Parentable = Sprite | Label | Rectangle | Circle | UI.Sprite | UI.Label | UI.Rectangle | UI.Circle
+type Parentable = Sprite | Label | Rectangle | Circle | Group | UI.Sprite | UI.Label | UI.Rectangle | UI.Circle | UI.Group
 
 // TODO: Hide from API?
 declare namespace LibVars {

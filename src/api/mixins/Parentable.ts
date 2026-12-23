@@ -82,6 +82,15 @@ type Pinnable = {
     unpin?(): void
 }
 
+/**
+ * Whether an object is a Group (or UI.Group): a parent with nothing of its own to draw, whose
+ * edges are its children's. Checked by a flag rather than instanceof, so the mixins don't
+ * import the class.
+ */
+export function isGroup(value: unknown): boolean {
+    return (value as { _isGroup?: boolean } | null | undefined)?._isGroup === true
+}
+
 /** cos and sin of an angle in degrees, snapped at right angles so 90 degrees gives exactly [0, 1]. */
 function trig(degrees: number): [number, number] {
     const radians = deg2rad(degrees)
@@ -136,6 +145,8 @@ export function Parentable<Base extends Class>(base: Base) {
          * For the mouse, a child counts as part of its parent: clicking or hovering over it
          * clicks or hovers over the parent too. A child with mouse actions of its own (an
          * onClick, say) handles the mouse itself instead.
+         *
+         * For a parent with nothing of its own to draw, use a Group.
          *
          * ```js
          * moon.parent = planet
@@ -218,6 +229,9 @@ export function Parentable<Base extends Class>(base: Base) {
          * from their edges. Children that are hidden are left out, along with their own children.
          * It's worked out when you read it, so read it again after anything in the group moves.
          *
+         * A Group has no edges of its own, so only what's in it counts. An empty one's box is
+         * just the point at its position.
+         *
          * ```js
          * // Keep the whole ship, flames and all, on the screen
          * const bounds = ship.groupBounds
@@ -230,16 +244,26 @@ export function Parentable<Base extends Class>(base: Base) {
             let top = -Infinity
             let bottom = Infinity
             const add = (obj: Parentable) => {
-                const bounded = obj as unknown as Bounded
-                left = Math.min(left, bounded.left)
-                right = Math.max(right, bounded.right)
-                top = Math.max(top, bounded.top)
-                bottom = Math.min(bottom, bounded.bottom)
+                // A group's own edges are its children's, which are added below anyway; reading
+                // them would also make an empty group's position count as an edge
+                if (!isGroup(obj)) {
+                    const bounded = obj as unknown as Bounded
+                    left = Math.min(left, bounded.left)
+                    right = Math.max(right, bounded.right)
+                    top = Math.max(top, bounded.top)
+                    bottom = Math.min(bottom, bounded.bottom)
+                }
                 for (const child of obj._children) {
                     if ((child as unknown as Bounded).visible) add(child)
                 }
             }
             add(this)
+            // Nothing added: a group with nothing (shown) in it
+            if (left === Infinity) {
+                const { x, y } = this._worldXY()
+                left = right = x
+                top = bottom = y
+            }
             return {
                 left,
                 right,
@@ -289,7 +313,7 @@ export function Parentable<Base extends Class>(base: Base) {
             if (parent) {
                 // User scripts aren't type-checked, so this could be a Line, a plain object, etc.
                 if (!Array.isArray((parent as unknown as { _children?: unknown })._children)) {
-                    throw new Error(`A parent has to be a Sprite, Label, Rectangle or Circle (or the UI version of one).`)
+                    throw new Error(`A parent has to be a Sprite, Label, Rectangle, Circle or Group (or the UI version of one).`)
                 }
                 if (parent === this) throw new Error(`An object can't be its own parent.`)
                 for (let ancestor = parent._parent; ancestor; ancestor = ancestor._parent) {

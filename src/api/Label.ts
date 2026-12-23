@@ -248,6 +248,19 @@ export default class Label extends GameObject {
         const size = Math.min(maxHalfWidth / halfWidth, maxHalfHeight / halfHeight)
         // Nothing to scale (an empty label), or a size a font can't have
         if (!Number.isFinite(size) || size <= 0) return
+        const before = this._size
+        this.size = size
+        // The children grow by as much as the font did
+        if (before > 0) this._resizeChildrenBy(size / before)
+    }
+
+    /**
+     * Alignable override, for a label resized along with its parent by fitTo(): it changes its
+     * font size, like fitting a label does, so the text stays sharp rather than stretching.
+     */
+    _resizeBy(factor: number) {
+        const size = this._size * factor
+        if (!Number.isFinite(size) || size <= 0) return
         this.size = size
     }
 

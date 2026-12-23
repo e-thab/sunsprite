@@ -4,6 +4,8 @@ import { camera, uiCamera } from "@api/core"
 import { currentLocation } from "@api/moduleRunner"
 import Output from "@/sandbox/output"
 import type { FrameMask } from "@api/imageHitArea"
+import type Group from "@api/Group"
+import { isGroup } from "./Parentable"
 import Phaser from "phaser"
 
 /**
@@ -160,8 +162,8 @@ export function Collidable<Base extends Class<{
         }
 
         /**
-         * Whether this object's hit area overlaps another object's, or any of a list of objects'.
-         * Objects that are hidden or fully transparent still count. A UI object and a world object
+         * Whether this object's hit area overlaps another object's, or any of a list of objects'
+         * or a group's. Objects that are hidden or fully transparent still count. A UI object and a world object
          * touch when they overlap on the screen. A sprite only touches with the parts of its image
          * that aren't transparent, unless its hitArea is set to another object.
          *
@@ -175,14 +177,17 @@ export function Collidable<Base extends Class<{
          *     print('Ouch!')
          * }
          * ```
-         * @param other Another object, or a list of objects. null and undefined (like a variable
-         * set to null after destroying its object) are never touching.
+         * @param other Another object or group, or a list of them. A group counts as touching if
+         * anything in it is. null and undefined (like a variable set to null after destroying its
+         * object) are never touching.
          */
-        touching(other: Collidable | readonly Collidable[] | null | undefined): boolean {
+        touching(other: Collidable | Group | readonly (Collidable | Group)[] | null | undefined): boolean {
             if (other === null || other === undefined) return false
             if (Array.isArray(other)) return other.some(item => this.touching(item))
+            // Anything in the group (its own groups included) touching this one
+            if (isGroup(other)) return (other as Group)._children.some(child => this.touching(child as unknown as Collidable | Group))
             if (!_isCollidable(other)) {
-                throw new TypeError(`touching() needs another object, like a Sprite, Label, Rectangle or Circle, or a list of them`)
+                throw new TypeError(`touching() needs another object, like a Sprite, Label, Rectangle, Circle or Group, or a list of them`)
             }
 
             const target = other as Collidable

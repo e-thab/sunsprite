@@ -77,6 +77,34 @@ export function isAnchorPoint(value: unknown): value is AnchorPoint {
         && Object.prototype.hasOwnProperty.call(ANCHOR_OFFSETS, value.toLowerCase())
 }
 
+/** What resizing a group needs from each object in it: Alignable and Group provide it. */
+type Resizable = {
+    _children: unknown[]
+    _localXY(): { x: number, y: number }
+    _setLocalXY(x: number, y: number): void
+    _resizeBy(factor: number): void
+}
+
+/**
+ * Resize every child of `parent` (and their children, etc.) by a factor, and multiply their
+ * offsets from their parents by it too. Together with resizing the parent by the same factor,
+ * that scales the whole group about the parent's position, keeping its proportions.
+ *
+ * Width and height don't pass down to children by themselves (see Sizable); this is how fitTo()
+ * resizes a group anyway, without touching anyone's scale.
+ */
+export function resizeChildrenBy(parent: Resizable, factor: number) {
+    if (!Number.isFinite(factor) || factor === 1) return
+    for (const child of parent._children as Resizable[]) {
+        const { x, y } = child._localXY()
+        // Resized before it's placed: a label aligned by its side moves its center as it
+        // resizes, which placing it afterwards undoes
+        child._resizeBy(factor)
+        child._setLocalXY(x * factor, y * factor)
+        resizeChildrenBy(child, factor)
+    }
+}
+
 /**
  * How to view an object's position from another space (e.g. a world object's position as
  * screen pixels): toX/toY convert one axis from the object's own space to the other,
@@ -348,6 +376,11 @@ export function Alignable<Base extends Class<{
     _drawnRotation(): number
     // From Parentable; a child hands pin() over to its topmost parent
     _pinTopmostParent(): boolean
+    // From Parentable (overridden by Positionable); fitTo() resizes the children along with
+    // their parent
+    _children: unknown[]
+    _localXY(): { x: number, y: number }
+    _setLocalXY(x: number, y: number): void
 }>>(base: Base) {
     return class Alignable extends base {
         constructor(...args: any[]) {
@@ -682,6 +715,10 @@ export function Alignable<Base extends Class<{
          *
          * Passing another object fits this one inside it (inside its bounding box, if it's rotated).
          *
+         * Its children (and their children, etc.) are resized with it, and their distances from
+         * it with them, so the whole group keeps its proportions. Only this object is fitted:
+         * children that stick out past its edges still stick out afterwards.
+         *
          * ```js
          * // Starting from a 600x300 sprite:
          * sprite.fitTo({ width: 300, height: 200 })   // 300x150
@@ -704,6 +741,7 @@ export function Alignable<Base extends Class<{
         /**
          * Resize this object to a width, keeping its aspect ratio: its height changes to match.
          * This doesn't move the object. If it's rotated, the width is its bounding box's.
+         * Its children are resized with it, like fitTo().
          *
          * ```js
          * // Starting from a 600x300 sprite:
@@ -725,6 +763,7 @@ export function Alignable<Base extends Class<{
         /**
          * Resize this object to a height, keeping its aspect ratio: its width changes to match.
          * This doesn't move the object. If it's rotated, the height is its bounding box's.
+         * Its children are resized with it, like fitTo().
          *
          * ```js
          * // Starting from a 600x300 sprite:
@@ -747,23 +786,34 @@ export function Alignable<Base extends Class<{
          * Resize this object, keeping its aspect ratio, to the largest size whose bounding box
          * reaches no more than `maxHalfWidth` and `maxHalfHeight` from its center. Infinity leaves
          * that side free. fitTo(), fitToWidth() and fitToHeight() all resize through here; Label
-         * overrides it to change its font size instead.
+         * overrides it to work out a font size instead. Either way the children follow.
          */
         _fitHalfBounds(maxHalfWidth: number, maxHalfHeight: number) {
             const [halfWidth, halfHeight] = this._halfBounds()
             // Whichever dimension runs out of room first
-            this._resizeBy(Math.min(maxHalfWidth / halfWidth, maxHalfHeight / halfHeight))
+            const factor = Math.min(maxHalfWidth / halfWidth, maxHalfHeight / halfHeight)
+            // An object with no size can't be scaled up to fit (factor is Infinity or NaN)
+            if (!Number.isFinite(factor)) return
+            this._resizeBy(factor)
+            this._resizeChildrenBy(factor)
         }
 
-        /** Multiply this object's width and height by the same factor. */
+        /**
+         * Multiply this object's width and height by the same factor. Only this object: see
+         * _resizeChildrenBy() for its children. Label overrides it to change its font size.
+         */
         _resizeBy(factor: number) {
-            // An object with no size can't be scaled up to fit (factor is Infinity or NaN)
             if (!Number.isFinite(factor)) return
 
             // Both are read first, since Circle's height setter also sets its width
             const { width, height } = this
             this.width = width * factor
             this.height = height * factor
+        }
+
+        /** Resize this object's children along with it: see resizeChildrenBy() above. */
+        _resizeChildrenBy(factor: number) {
+            resizeChildrenBy(this, factor)
         }
 
         /**

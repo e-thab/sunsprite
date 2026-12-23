@@ -24,6 +24,8 @@ export default {}
 
 		<p>For the mouse, a group acts as one object: clicking or hovering over a child counts as clicking or hovering over its parent, dragging a child drags a draggable parent, and moving from the parent onto a child doesn't count as leaving it. A child with mouse actions of its own (an onClick, say) handles the mouse itself instead.</p>
 
+		<p>For a parent with nothing of its own to draw, use a <DocLink to="api/classes/group" />.</p>
+
 		<p>Destroying a parent destroys its children too; use removeChild() first to keep one. Layers stay the same for each object, so a child can be drawn behind its parent. Pinning a child pins its topmost parent instead, keeping the whole group on the screen, and shows a warning. An object can't be its own parent, or its own parent's parent and so on: setting one that would make a loop is an error. A UI object and a world object can't be parent and child.</p>
 	</DocSection>
 

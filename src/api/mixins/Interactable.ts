@@ -60,6 +60,22 @@ export type InteractableProps = {
 	onScroll?: PointerAction
 }
 
+/** What _groupHitTest needs from each child: Interactable, or a Group (see Group.ts). */
+export type MouseChild = {
+    _refObj?: { visible: boolean }
+    _visible?: boolean
+    _isInteractive?: boolean
+    _groupHitTest(x: number, y: number, includeInteractive: boolean): boolean
+}
+
+/**
+ * Whether a child can be under the mouse: its Phaser object is shown, or for a group, which has
+ * none, it isn't hidden itself (its parents were checked on the way down to it).
+ */
+export function isShownForMouse(child: MouseChild): boolean {
+    return child._refObj ? child._refObj.visible : child._visible !== false
+}
+
 /**
  * If an object extends Interactable, it must have { x: number, y: number }.
  * When extending Positionable and Interactable, make sure Positionable comes
@@ -551,7 +567,7 @@ export function Interactable<Base extends Class<{x: number, y: number}>>(base: B
             if (this._hitTest(x, y)) return true
             if (!this._children) return false
             for (const child of this._children) {
-                if (!child._refObj?.visible) continue
+                if (!isShownForMouse(child)) continue
                 if (child._isInteractive && !includeInteractive) continue
                 if (child._groupHitTest(x, y, includeInteractive)) return true
             }
