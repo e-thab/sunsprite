@@ -62,7 +62,9 @@ function describeValue(value: unknown): string {
         const name = (value as object).constructor?.name
         return name && name !== 'Object' ? `a ${name}` : 'an object'
     }
-    return `a ${typeof value}`
+    const first = (typeof value)[0]
+    const article = first && 'aeiou'.includes(first.toLowerCase()) ? 'an' : 'a'
+    return `${article} ${typeof value}`
 }
 
 export default class Label extends GameObject {
