@@ -1,8 +1,15 @@
-import { Destructible, Parentable, Positionable, Rotatable, Sizable, Timeable, type PositionableProps, type RotatableProps, type ParentableProps, type GroupBounds } from "./mixins"
+import { Destructible, Parentable, Positionable, Rotatable, Sizable, Timeable, Viewable, type PositionableProps, type RotatableProps, type ParentableProps, type GroupBounds } from "./mixins"
 import { anchorOffsets, isAnchorPoint, resizeChildrenBy, type AnchorPoint } from "./mixins/Alignable"
 import type { Collidable } from "./mixins/Collidable"
 import { isShownForMouse, type MouseChild } from "./mixins/Interactable"
+import { isGroup } from "./mixins/Parentable"
+import {
+    layerRange, sendLayersAbove, sendLayersBelow, sendLayersBetween, sendLayersToBack, sendLayersToFront,
+    shiftLayers, viewablesIn, type Layered,
+} from "./mixins/Viewable"
 import { camera } from "@api/core"
+import Output from "@/sandbox/output"
+import { currentLocation } from "@api/moduleRunner"
 import { deg2rad, rad2deg } from "@api/utility"
 import { isVector2Like, Vector2, type Vector2Like } from "@api/Vector2"
 
@@ -18,6 +25,29 @@ export type GroupProps = PositionableProps & RotatableProps & ParentableProps & 
     alpha?: number
     /** Whether the group is shown. Hiding it hides every object in it. */
     visible?: boolean
+    /**
+     * The layer of the backmost object in the group. Everything in it moves up or down by the
+     * same amount to put it there, keeping their order.
+     */
+    layer?: number
+}
+
+/** One of the objects in a group (the editor's declarations list the classes). */
+export type GroupMember = Parentable
+
+/** Properties to set on every object in a group that has them (the editor's declarations list them). */
+export type GroupMemberProps = Record<string, unknown>
+
+/** Whether `object` has a property called `key` that can be set, and not just read or called. */
+function settableKind(object: object, key: string): 'settable' | 'method' | 'missing' {
+    for (let proto: object | null = object; proto; proto = Object.getPrototypeOf(proto)) {
+        const descriptor = Object.getOwnPropertyDescriptor(proto, key)
+        if (!descriptor) continue
+        if (descriptor.set) return 'settable'
+        if (typeof descriptor.value === 'function') return 'method'
+        return descriptor.writable ? 'settable' : 'missing'
+    }
+    return 'missing'
 }
 
 /** Anything touching() can check: an object, or a group of them. */
@@ -39,6 +69,7 @@ type Touchable = { touching(other: unknown): boolean }
  * ```
  */
 export default class Group extends
+    Viewable(
     Rotatable(
     Sizable(
     Positionable(
@@ -46,25 +77,189 @@ export default class Group extends
     Parentable(
     Timeable(class {
         constructor() {}
-    })))))) {
-    /** Marks a group for code that treats groups differently from objects (groupBounds, touching). */
-    readonly _isGroup = true
-    _alpha: number = 1
-    _visible: boolean = true
+    }))))))) {
+    /**
+     * Marks a group for code that treats groups differently from objects (groupBounds, touching,
+     * layers). A getter rather than a field so Viewable's constructor, which runs before any
+     * field is set, can see it and leave the group out of the objects with layers of their own.
+     */
+    get _isGroup(): true {
+        return true
+    }
+    /** Whether set() has already warned that the group is empty, so it says so only once. */
+    _warnedEmptySet: boolean = false
 
     constructor(props?: GroupProps) {
         super()
         this._initPositionable(props)
         this._initSizable(props)
         this._initRotatable(props)
-        if (props?.alpha !== undefined) this.alpha = props.alpha
-        if (props?.visible !== undefined) this.visible = props.visible
+        // Not layer: there's nothing to move until the children are in (see below)
+        this._initViewable({ alpha: props?.alpha, visible: props?.visible })
         // After the rest, as on any object: x, y, etc. are then measured from the parent
         this._initParentable(props)
         for (const child of props?.children ?? []) this.addChild(child)
+        // Last, as there's nothing to move until the children are in
+        if (props?.layer !== undefined) this.layer = props.layer
     }
 
-    // Visibility. A group has nothing of its own to show, so these only pass down to its children.
+    // Everything in the group at once
+
+    /**
+     * The objects in the group: its children, and the objects in any groups inside it. Not the
+     * children of those objects, which go along with their parents.
+     */
+    _members(): GroupMember[] {
+        const found: GroupMember[] = []
+        for (const child of this._children) {
+            if (isGroup(child)) found.push(...(child as unknown as Group)._members())
+            else found.push(child)
+        }
+        return found
+    }
+
+    /**
+     * Set properties on every object in the group, and in any groups inside it. An object that
+     * doesn't have one of the properties (like a Rectangle given `text`) is left as it is. The
+     * properties are set in the order you write them. On an empty group it does nothing, and
+     * warns the first time.
+     *
+     * ```js
+     * enemies.set({ color: 'red', alpha: 0.5 })
+     * ```
+     *
+     * This sets each object's own property. That's different from setting the group's: `enemies.alpha = 0.5`
+     * fades the whole group, on top of each object's own alpha.
+     *
+     * @param props The properties to set, as an object.
+     */
+    set(props: GroupMemberProps) {
+        if (typeof props !== 'object' || props === null || Array.isArray(props)) {
+            throw new Error(`set(...) needs an object of properties, like set({ alpha: 0.5 })`)
+        }
+        const members = this._members()
+        const keys = Object.keys(props)
+        if (members.length === 0) {
+            // Not an error: a group can be empty for good reason, like once every coin is collected.
+            // But a group whose objects were never put in it looks the same, so say so once.
+            if (!this._warnedEmptySet) {
+                this._warnedEmptySet = true
+                Output.runtimeWarning(`set(...) was called on a group with nothing in it, so it did nothing. Objects go in a group with parent: group, addChild(), or the children option.`, currentLocation())
+            }
+            return
+        }
+        // Check every property before setting any, so a typo doesn't leave the group half changed
+        for (const key of keys) {
+            const kinds = members.map(member => settableKind(member, key))
+            if (kinds.includes('settable')) continue
+            if (kinds.includes('method')) {
+                throw new Error(`set(...) can't set ${key}, which is a method: call it on each object with forEach(object => object.${key}(...))`)
+            }
+            throw new Error(`set(...) found no object in the group with a property called ${key} that can be set`)
+        }
+        for (const member of members) {
+            for (const key of keys) {
+                if (settableKind(member, key) === 'settable') (member as unknown as Record<string, unknown>)[key] = props[key]
+            }
+        }
+    }
+
+    /**
+     * Run a function once for every object in the group, and in any groups inside it, passing it
+     * the object. Use it to call a method on all of them, or to do something different for each.
+     *
+     * ```js
+     * coins.forEach(coin => coin.goTo(Random.position()))
+     * ```
+     *
+     * @param action The function to run. It gets the object, and its number in the group (from 0).
+     */
+    forEach(action: (member: GroupMember, index: number) => void) {
+        if (typeof action !== 'function') {
+            throw new Error(`forEach(...) needs a function, like forEach(object => object.hide())`)
+        }
+        // A copy, so the function can add, remove or destroy objects without skipping any
+        this._members().forEach((member, index) => action(member, index))
+    }
+
+    // Layers. A group has none of its own: these are worked out from the objects in it, which
+    // keep their own layers, the same as any object's.
+
+    /** Everything drawn in the group, whose layers it works out its own from. */
+    _layered(): Viewable[] {
+        return viewablesIn(this)
+    }
+
+    /**
+     * The layer of the backmost object in the group (its bottomLayer). Setting it moves
+     * everything in the group up or down by the same amount, so the backmost object lands on
+     * that layer and they all keep their order.
+     *
+     * The objects keep their own layers, so other objects can still show between them: use
+     * sendToFront() and the like to move the whole group past them. An empty group is on layer 0.
+     */
+    get layer(): number {
+        return this.bottomLayer
+    }
+    set layer(layer: number) {
+        const objects = this._layered()
+        const range = layerRange(objects)
+        if (range) shiftLayers(objects, layer - range[0])
+    }
+
+    /** The lowest layer of anything in the group: the one that shows behind the rest. 0 if the group is empty. */
+    get bottomLayer(): number {
+        return layerRange(this._layered())?.[0] ?? 0
+    }
+
+    /** The highest layer of anything in the group: the one that shows in front of the rest. 0 if the group is empty. */
+    get topLayer(): number {
+        return layerRange(this._layered())?.[1] ?? 0
+    }
+
+    /**
+     * Send the whole group in front of every object outside it. Everything in it moves up or
+     * down by the same amount, keeping its order.
+     */
+    sendToFront() {
+        sendLayersToFront(this._layered())
+    }
+
+    /**
+     * Send the whole group behind every object outside it. Everything in it moves up or down by
+     * the same amount, keeping its order.
+     */
+    sendToBack() {
+        sendLayersToBack(this._layered())
+    }
+
+    /**
+     * Send the whole group in front of another object or group: its bottomLayer goes on the
+     * layer above, rounded up to a whole number. Everything in it keeps its order.
+     */
+    sendToLayerAbove(other: Layered) {
+        sendLayersAbove(this._layered(), other)
+    }
+
+    /**
+     * Send the whole group behind another object or group: its topLayer goes on the layer below,
+     * rounded down to a whole number. Everything in it keeps its order.
+     */
+    sendToLayerBelow(other: Layered) {
+        sendLayersBelow(this._layered(), other)
+    }
+
+    /**
+     * Send the whole group between two other objects or groups, like sendToLayerBetween() on an
+     * object: halfway between them, keeping its order. If it doesn't fit between their layers,
+     * `front` and everything in front of `back` move up to make room.
+     */
+    sendToLayerBetween(back: Layered, front: Layered) {
+        sendLayersBetween(this._layered(), back, front)
+    }
+
+    // Visibility. Viewable does the work: a group has no Phaser object of its own, so its alpha
+    // and visible only pass down to its children. These just describe that.
 
     /**
      * Transparency of the whole group, from 0.0 (transparent) to 1.0 (opaque). Every object in it
@@ -72,11 +267,10 @@ export default class Group extends
      * their alpha.
      */
     get alpha(): number {
-        return this._alpha
+        return super.alpha
     }
     set alpha(alpha: number) {
-        this._alpha = alpha
-        this._propagate()
+        super.alpha = alpha
     }
 
     /**
@@ -84,35 +278,20 @@ export default class Group extends
      * visible: they show again when the group does.
      */
     get visible(): boolean {
-        return this._visible
+        return super.visible
     }
     set visible(visible: boolean) {
-        this._visible = visible
-        this._propagate()
+        super.visible = visible
     }
 
     /** Show the group. Same as setting `visible = true`. */
     show() {
-        this.visible = true
+        super.show()
     }
 
-    /** Hide the group. Same as setting `visible = false`. */
+    /** Hide the group, and everything in it. Same as setting `visible = false`. */
     hide() {
-        this.visible = false
-    }
-
-    /** The alpha the group's children are drawn at on top of their own (see Viewable). */
-    _drawnAlpha(): number {
-        return this._alpha * (this._parentView()?._drawnAlpha() ?? 1)
-    }
-
-    /** Whether the group's children can be shown at all (see Viewable). */
-    _drawnVisible(): boolean {
-        return this._visible && (this._parentView()?._drawnVisible() ?? true)
-    }
-
-    _parentView(): { _drawnAlpha(): number, _drawnVisible(): boolean } | undefined {
-        return this._parent as unknown as { _drawnAlpha(): number, _drawnVisible(): boolean } | undefined
+        super.hide()
     }
 
     // Size. The box around the children, never anything of the group's own.
@@ -197,103 +376,173 @@ export default class Group extends
         resizeChildrenBy(this, factor)
     }
 
-    // Edges. Setting one moves the group rather than resizing it, since a group has no size of
-    // its own to stretch.
+    // Edges. Setting one resizes the group, keeping the opposite edge in place, as it does on
+    // any object (see Alignable). A group can only resize evenly, so its other dimension changes
+    // too, as a circle's does. align() moves it without resizing instead.
 
-    /** X coordinate of the leftmost edge in the group. Setting it moves the group. */
+    /**
+     * X coordinate of the leftmost edge in the group. Setting it resizes the whole group,
+     * keeping its proportions and its right edge in place. To move it there instead, use
+     * align('left', x).
+     */
     get left(): number {
         return this.groupBounds.left
     }
     set left(left: number) {
+        this._resizeBoundsTo('x', Math.abs(this.right - left))
         this.x += left - this.left
     }
 
-    /** X coordinate of the rightmost edge in the group. Setting it moves the group. */
+    /**
+     * X coordinate of the rightmost edge in the group. Setting it resizes the whole group,
+     * keeping its proportions and its left edge in place. To move it there instead, use
+     * align('right', x).
+     */
     get right(): number {
         return this.groupBounds.right
     }
     set right(right: number) {
+        this._resizeBoundsTo('x', Math.abs(right - this.left))
         this.x += right - this.right
     }
 
-    /** Y coordinate of the highest edge in the group. Setting it moves the group. */
+    /**
+     * Y coordinate of the highest edge in the group. Setting it resizes the whole group,
+     * keeping its proportions and its bottom edge in place. To move it there instead, use
+     * align('top', y).
+     */
     get top(): number {
         return this.groupBounds.top
     }
     set top(top: number) {
+        this._resizeBoundsTo('y', Math.abs(top - this.bottom))
         this.y += top - this.top
     }
 
-    /** Y coordinate of the lowest edge in the group. Setting it moves the group. */
+    /**
+     * Y coordinate of the lowest edge in the group. Setting it resizes the whole group,
+     * keeping its proportions and its top edge in place. To move it there instead, use
+     * align('bottom', y).
+     */
     get bottom(): number {
         return this.groupBounds.bottom
     }
     set bottom(bottom: number) {
+        this._resizeBoundsTo('y', Math.abs(this.top - bottom))
         this.y += bottom - this.bottom
     }
 
-    /** The top left corner of the box around the group. Setting it moves the group. */
+    /**
+     * Resize the group evenly so the box around it is `size` wide (axis 'x') or tall (axis 'y').
+     * A group with no width or height to grow from stays as it is.
+     */
+    _resizeBoundsTo(axis: 'x' | 'y', size: number) {
+        const { width, height } = this.groupBounds
+        this._resizeChildrenBy(size / (axis === 'x' ? width : height))
+    }
+
+    /**
+     * The top left corner of the box around the group. Setting it sets left and then top, as
+     * on any object, so it resizes the group as setting those does.
+     */
     get topLeft(): Vector2 {
         return this._anchorPoint('topLeft')
     }
     set topLeft(topLeft: Vector2Like) {
-        this._moveAnchor('topLeft', topLeft)
+        const { x, y } = Vector2.from(topLeft)
+        this.left = x
+        this.top = y
     }
 
-    /** The middle of the top edge of the box around the group. Setting it moves the group. */
+    /**
+     * The middle of the top edge of the box around the group. Setting it sets x and then top, as
+     * on any object, so it resizes the group as setting those does.
+     */
     get topCenter(): Vector2 {
         return this._anchorPoint('topCenter')
     }
     set topCenter(topCenter: Vector2Like) {
-        this._moveAnchor('topCenter', topCenter)
+        const { x, y } = Vector2.from(topCenter)
+        this.x = x
+        this.top = y
     }
 
-    /** The top right corner of the box around the group. Setting it moves the group. */
+    /**
+     * The top right corner of the box around the group. Setting it sets right and then top, as
+     * on any object, so it resizes the group as setting those does.
+     */
     get topRight(): Vector2 {
         return this._anchorPoint('topRight')
     }
     set topRight(topRight: Vector2Like) {
-        this._moveAnchor('topRight', topRight)
+        const { x, y } = Vector2.from(topRight)
+        this.right = x
+        this.top = y
     }
 
-    /** The middle of the left edge of the box around the group. Setting it moves the group. */
+    /**
+     * The middle of the left edge of the box around the group. Setting it sets left and then y, as
+     * on any object, so it resizes the group as setting those does.
+     */
     get centerLeft(): Vector2 {
         return this._anchorPoint('centerLeft')
     }
     set centerLeft(centerLeft: Vector2Like) {
-        this._moveAnchor('centerLeft', centerLeft)
+        const { x, y } = Vector2.from(centerLeft)
+        this.left = x
+        this.y = y
     }
 
-    /** The middle of the right edge of the box around the group. Setting it moves the group. */
+    /**
+     * The middle of the right edge of the box around the group. Setting it sets right and then y, as
+     * on any object, so it resizes the group as setting those does.
+     */
     get centerRight(): Vector2 {
         return this._anchorPoint('centerRight')
     }
     set centerRight(centerRight: Vector2Like) {
-        this._moveAnchor('centerRight', centerRight)
+        const { x, y } = Vector2.from(centerRight)
+        this.right = x
+        this.y = y
     }
 
-    /** The bottom left corner of the box around the group. Setting it moves the group. */
+    /**
+     * The bottom left corner of the box around the group. Setting it sets left and then bottom, as
+     * on any object, so it resizes the group as setting those does.
+     */
     get bottomLeft(): Vector2 {
         return this._anchorPoint('bottomLeft')
     }
     set bottomLeft(bottomLeft: Vector2Like) {
-        this._moveAnchor('bottomLeft', bottomLeft)
+        const { x, y } = Vector2.from(bottomLeft)
+        this.left = x
+        this.bottom = y
     }
 
-    /** The middle of the bottom edge of the box around the group. Setting it moves the group. */
+    /**
+     * The middle of the bottom edge of the box around the group. Setting it sets x and then bottom, as
+     * on any object, so it resizes the group as setting those does.
+     */
     get bottomCenter(): Vector2 {
         return this._anchorPoint('bottomCenter')
     }
     set bottomCenter(bottomCenter: Vector2Like) {
-        this._moveAnchor('bottomCenter', bottomCenter)
+        const { x, y } = Vector2.from(bottomCenter)
+        this.x = x
+        this.bottom = y
     }
 
-    /** The bottom right corner of the box around the group. Setting it moves the group. */
+    /**
+     * The bottom right corner of the box around the group. Setting it sets right and then bottom, as
+     * on any object, so it resizes the group as setting those does.
+     */
     get bottomRight(): Vector2 {
         return this._anchorPoint('bottomRight')
     }
     set bottomRight(bottomRight: Vector2Like) {
-        this._moveAnchor('bottomRight', bottomRight)
+        const { x, y } = Vector2.from(bottomRight)
+        this.right = x
+        this.bottom = y
     }
 
     /** A point on the box around the group: its middle for 'center', not the group's position. */
@@ -311,7 +560,8 @@ export default class Group extends
 
     /**
      * Move the group so one of the edges or anchor points of the box around it lands at a
-     * position. Same as setting that edge or anchor point.
+     * position, without resizing it. (Setting `bottom`, `left`, etc. directly resizes the group
+     * instead.)
      *
      * ```js
      * group.align('bottom', Screen.bottom)
@@ -324,10 +574,10 @@ export default class Group extends
     align(side: 'left' | 'right' | 'top' | 'bottom' | AnchorPoint, xyOrPoint: number | Vector2Like) {
         const edge = String(side).toLowerCase()
         if (typeof xyOrPoint === 'number') {
-            if (edge === 'left') this.left = xyOrPoint
-            else if (edge === 'right') this.right = xyOrPoint
-            else if (edge === 'top') this.top = xyOrPoint
-            else if (edge === 'bottom') this.bottom = xyOrPoint
+            if (edge === 'left') this.x += xyOrPoint - this.left
+            else if (edge === 'right') this.x += xyOrPoint - this.right
+            else if (edge === 'top') this.y += xyOrPoint - this.top
+            else if (edge === 'bottom') this.y += xyOrPoint - this.bottom
             else if (isAnchorPoint(edge)) throw new Error(`align('${side}', ...) needs a vector or [x, y] point, not a number`)
             else throw new Error(`align('${side}', ...) needs a side: 'left', 'right', 'top', or 'bottom'`)
         } else if (isAnchorPoint(side)) {

@@ -1,5 +1,7 @@
 import type { ReferenceObject } from "@api/types"
 import type { Class } from "@mixins/shared"
+import type Group from "@api/Group"
+import { isGroup } from "@mixins/Parentable"
 
 /** Holds all non-destroyed Viewable instances. */
 const allViewables: Set<Viewable> = new Set<Viewable>()
@@ -8,33 +10,135 @@ export function resetAllViewables() {
     allViewables.clear()
 }
 
-function getTopFreeLayer(exclude?: Viewable): number {
-    if (allViewables.size === 0 || (exclude && allViewables.size === 1)) return 0
+/** An object, or a group of them: anything other objects can be sent in front of or behind. */
+export type Layered = Viewable | Group
 
+/** The layer just above `layer`: the next whole number up. */
+function layerAbove(layer: number): number {
+    return layer === Math.ceil(layer) ? layer + 1 : Math.ceil(layer)
+}
+
+/** The layer just below `layer`: the next whole number down. */
+function layerBelow(layer: number): number {
+    return layer === Math.floor(layer) ? layer - 1 : Math.floor(layer)
+}
+
+/** The layer above every object not in `exclude`, or 0 if there are none. */
+function getTopFreeLayer(exclude: ReadonlySet<Viewable>): number {
     let max = -Infinity
     for (const viewable of allViewables) {
-        console.log(`checking ${viewable}`)
-        if (viewable !== exclude && viewable.layer > max) max = viewable.layer
+        if (!exclude.has(viewable) && viewable.layer > max) max = viewable.layer
     }
-    return max === Math.ceil(max) ? max + 1 : Math.ceil(max)
+    return Number.isFinite(max) ? layerAbove(max) : 0
 }
 
-function getBottomFreeLayer(exclude?: Viewable): number {
-    if (allViewables.size === 0 || (exclude && allViewables.size === 1)) return 0
-
+/** The layer below every object not in `exclude`, or 0 if there are none. */
+function getBottomFreeLayer(exclude: ReadonlySet<Viewable>): number {
     let min = Infinity
     for (const viewable of allViewables) {
-        if (viewable !== exclude && viewable.layer < min) min = viewable.layer
+        if (!exclude.has(viewable) && viewable.layer < min) min = viewable.layer
     }
-    return min === Math.floor(min) ? min - 1 : Math.floor(min)
+    return Number.isFinite(min) ? layerBelow(min) : 0
 }
 
-/** Shift all Viewables on layer `start` or higher up `step` layers. Returns the topmost available layer index, rounded up. */
-function shiftUp(start: number, step: number = 1): number {
-    for (const viewable of allViewables) {
-        if (viewable.layer >= start) viewable.layer += step
+/**
+ * Every object drawn as part of a parent: its children, their children, and so on, through
+ * groups as well as objects.
+ */
+export function viewablesIn(parent: { _children: readonly unknown[] }): Viewable[] {
+    const found: Viewable[] = []
+    const visit = (node: { _children?: readonly unknown[] }) => {
+        for (const child of node._children ?? []) {
+            if (allViewables.has(child as Viewable)) found.push(child as Viewable)
+            visit(child as { _children?: readonly unknown[] })
+        }
     }
-    return Math.ceil(start + step - 1)
+    visit(parent)
+    return found
+}
+
+/** The objects whose layers make up `target`: the object itself, or everything in a group. */
+function layerMembers(target: Layered): Viewable[] {
+    return isGroup(target) ? viewablesIn(target as Group) : [target as Viewable]
+}
+
+/** The lowest and highest layers among `objects`, or undefined if there are none. */
+export function layerRange(objects: readonly Viewable[]): [number, number] | undefined {
+    if (objects.length === 0) return undefined
+    let min = Infinity
+    let max = -Infinity
+    for (const { layer } of objects) {
+        if (layer < min) min = layer
+        if (layer > max) max = layer
+    }
+    return [min, max]
+}
+
+/** The lowest and highest layers of an object or group. An empty group is on layer 0. */
+function rangeOf(target: Layered): [number, number] {
+    return layerRange(layerMembers(target)) ?? [0, 0]
+}
+
+/** Moves every object in `objects` up (or down, if negative) the same number of layers. */
+export function shiftLayers(objects: readonly Viewable[], by: number) {
+    if (by === 0 || !Number.isFinite(by)) return
+    for (const viewable of objects) viewable.layer += by
+}
+
+// The layer methods, for one object or everything in a group (`subject`) moved as one block:
+// the gaps between their layers stay the same, so they keep their order among themselves.
+
+export function sendLayersToFront(subject: readonly Viewable[]) {
+    const range = layerRange(subject)
+    if (range) shiftLayers(subject, getTopFreeLayer(new Set(subject)) - range[0])
+}
+
+export function sendLayersToBack(subject: readonly Viewable[]) {
+    const range = layerRange(subject)
+    if (range) shiftLayers(subject, getBottomFreeLayer(new Set(subject)) - range[1])
+}
+
+export function sendLayersAbove(subject: readonly Viewable[], other: Layered) {
+    const range = layerRange(subject)
+    if (range) shiftLayers(subject, layerAbove(rangeOf(other)[1]) - range[0])
+}
+
+export function sendLayersBelow(subject: readonly Viewable[], other: Layered) {
+    const range = layerRange(subject)
+    if (range) shiftLayers(subject, layerBelow(rangeOf(other)[0]) - range[1])
+}
+
+export function sendLayersBetween(subject: readonly Viewable[], back: Layered, front: Layered) {
+    const range = layerRange(subject)
+    if (!range) return
+    let backRange = rangeOf(back)
+    let frontRange = rangeOf(front)
+    // Whichever starts lower goes behind
+    if (frontRange[0] < backRange[0]) {
+        [back, front] = [front, back];
+        [backRange, frontRange] = [frontRange, backRange]
+    }
+
+    // The subject's bottom layer has to go above `low`, and below `high` for its top to fit too
+    const span = range[1] - range[0]
+    const low = backRange[1]
+    let high = frontRange[0] - span
+    if (high <= low) {
+        // No room (e.g. both on the same layer): move front, and everything else in front of
+        // back, up until there's a layer free on each side of the subject
+        const by = low + span + 2 - frontRange[0]
+        const moving = new Set(layerMembers(front))
+        const staying = new Set(subject)
+        for (const viewable of allViewables) {
+            if (!staying.has(viewable) && (moving.has(viewable) || viewable.layer > low)) viewable.layer += by
+        }
+        high = low + 2
+    }
+
+    // Halfway, or the nearest whole layer to halfway if one fits
+    const middle = (low + high) / 2
+    const whole = Math.round(middle)
+    shiftLayers(subject, (whole > low && whole < high ? whole : middle) - range[0])
 }
 
 export type ViewableProps = {
@@ -69,7 +173,9 @@ export function Viewable<Base extends Class>(base: Base) {
 
         constructor(...args: any[]) {
             super()
-            allViewables.add(this)
+            // A group's layer is worked out from the objects in it, so it isn't one of the objects
+            // the layer methods sort among (and moving its objects would otherwise move them twice)
+            if (!isGroup(this)) allViewables.add(this)
         }
 
         _initViewable(props?: ViewableProps) {
@@ -163,66 +269,59 @@ export function Viewable<Base extends Class>(base: Base) {
             this.visible = false
         }
 
-        /** Send this object to layer above the current top layer, placing it in front of all other objects. */
+        /** Send this object to the layer above the current top layer, placing it in front of all other objects. */
         sendToFront() {
-            // const top = getTopLayer()
-            // this.layer = Number.isFinite(top) ? top + 1 : 0
-            this.layer = getTopFreeLayer(this)
+            sendLayersToFront([this])
         }
         /** Send this object to the layer below the current bottom layer, placing it behind all other objects. */
         sendToBack() {
-            // const bottom = getBottomLayer()
-            // this.layer = Number.isFinite(bottom) ? bottom - 1 : 0
-            this.layer = getBottomFreeLayer(this)
+            sendLayersToBack([this])
         }
         /**
          * Send this object to the layer above another object, placing this object in front of `other`.
          * Layer will be rounded up to the nearest integer, e.g. if `other.layer` is 2.3, using
          * `this.sendToLayerAbove(other)` will place this object on layer 3.
+         *
+         * `other` can be a group, to place this object in front of everything in it.
          */
-        sendToLayerAbove(other: Viewable) {
-            this.layer = other.layer === Math.ceil(other.layer) ? other.layer + 1 : Math.ceil(other.layer)
+        sendToLayerAbove(other: Layered) {
+            sendLayersAbove([this], other)
         }
         /**
          * Send this object to the layer below another object, placing this object behind `other`.
          * Layer will be rounded down to the nearest integer, e.g. if `other.layer` is 2.7, using
          * `this.sendToLayerBelow(other)` will place this object on layer 2.
+         *
+         * `other` can be a group, to place this object behind everything in it.
          */
-        sendToLayerBelow(other: Viewable) {
-            this.layer = other.layer === Math.floor(other.layer) ? other.layer - 1 : Math.floor(other.layer)
+        sendToLayerBelow(other: Layered) {
+            sendLayersBelow([this], other)
         }
         /**
          * Send this object to a layer between two other objects. `back` is the object that will
          * show behind this one, `front` is the object that will show in front. The layer this object
-         * ends up on is the midpoint between the two layers. e.g. if `back.layer` is 0 and `front.layer`
-         * is 10, this object will be placed on layer 5.
-         * 
-         * If `back` and `front` are on the same layer, ... TODO
-         * 
+         * ends up on is halfway between the two, rounded to a whole number if one fits between them.
+         * e.g. if `back.layer` is 0 and `front.layer` is 10, this object will be placed on layer 5;
+         * if they're on 2 and 3, it goes on 2.5.
+         *
+         * If `back` and `front` are on the same layer, there's no room between them, so `front`
+         * moves up two layers, along with everything in front of it, and this object goes on the
+         * layer in between: with both on layer 4, `back` stays on 4, this object goes on 5 and
+         * `front` on 6.
+         *
          * **NOTE:** The difference between `back` and `front` only matters when they're both on the same
-         * layer. Otherwise, the layers are detected and assigned for you. i.e. when `back` and `front` 
+         * layer. Otherwise, the layers are detected and assigned for you. i.e. when `back` and `front`
          * are on different layers, both of these lines will do the same thing:
-         * 
+         *
          * ```js
          * sprite.sendToLayerBetween(rectangle, circle)
          * sprite.sendToLayerBetween(circle, rectangle)
          * ```
+         *
+         * Either one can be a group, to place this object in front of or behind everything in it.
          */
-        sendToLayerBetween(back: Viewable, front: Viewable) {
-            // Guarantee that back.layer <= front.layer
-            if (front.layer < back.layer) {
-                let tmpFront = front
-                front = back
-                back = tmpFront
-            }
-
-            if (front.layer === back.layer) {
-                this.layer = shiftUp(front.layer, 2)
-            } else if (front.layer === back.layer + 1) {
-                this.layer = shiftUp(front.layer)
-            } else {
-                this.layer = front.layer - 1
-            }
+        sendToLayerBetween(back: Layered, front: Layered) {
+            sendLayersBetween([this], back, front)
         }
 
         /** Destruction handler */

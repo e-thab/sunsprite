@@ -26,6 +26,15 @@ type Collidable = Sprite | Label | Rectangle | Circle | UI.Sprite | UI.Label | U
  */
 type Parentable = Sprite | Label | Rectangle | Circle | Group | UI.Sprite | UI.Label | UI.Rectangle | UI.Circle | UI.Group
 
+/** One of the objects in a group: a Sprite, Label, Rectangle or Circle, or the UI version of one. */
+type GroupMember = Sprite | Label | Rectangle | Circle | UI.Sprite | UI.Label | UI.Rectangle | UI.Circle
+
+/** Properties Group.set() can give the objects in a group: any property of a Sprite, Label, Rectangle or Circle. */
+type GroupMemberProps = Partial<SpriteProps> | Partial<LabelProps> | Partial<RectangleProps> | Partial<CircleProps>
+
+/** Anything with a layer to send objects in front of or behind: any object that's drawn, or a group of them. */
+type Layered = Sprite | Label | Rectangle | Circle | Line | HLine | VLine | Group | UI.Sprite | UI.Label | UI.Rectangle | UI.Circle | UI.Line | UI.Group
+
 // TODO: Hide from API?
 declare namespace LibVars {
     export const mouseInputEvents: readonly [
