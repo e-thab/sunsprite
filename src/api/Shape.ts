@@ -1,4 +1,4 @@
-import { Alignable, Collidable, Destructible, Fillable, Interactable, Orientable, Outlinable, Positionable, Rotatable, Sizable, Timeable, Viewable, type ShapeProps } from "./mixins";
+import { Alignable, Collidable, Destructible, Fillable, Interactable, Orientable, Outlinable, Parentable, Positionable, Rotatable, Sizable, Timeable, Viewable, type ShapeProps } from "./mixins";
 
 export default abstract class Shape extends
     Collidable(
@@ -12,11 +12,12 @@ export default abstract class Shape extends
     Sizable(
     Positionable(
     Destructible(
+    Parentable(
     Timeable(class {
         constructor() {
 
         }
-    })))))))))))) {
+    }))))))))))))) {
     
     constructor() {
         super()
@@ -24,7 +25,7 @@ export default abstract class Shape extends
 
     /** Horizontal size in pixels. */
     get width(): number {
-        return this._width * this._scale
+        return this._width * this.scale
     }
     set width(width: number) {
         this._width = this._unscaled(width)
@@ -33,25 +34,22 @@ export default abstract class Shape extends
 
     /** Vertical size in pixels. */
     get height(): number {
-        return this._height * this._scale
+        return this._height * this.scale
     }
     set height(height: number) {
         this._height = this._unscaled(height)
         this._redraw()
     }
 
-    /** Factor to multiply size by. Setting scale to 2 will double its size; 0.5 will halve it. */
-    get scale(): number {
-        return this._scale
-    }
-    set scale(scale: number) {
-        this._scale = scale
+    /** Sizable override: a shape draws its scale by resizing its geometry. */
+    _applyScale() {
         this._redraw()
     }
 
-    /** Get a size dimension as it would be without scale applied. */
+    /** Get a size dimension as it would be without scale (its own and any parent's) applied. */
     _unscaled(size: number): number {
-        return this._scale === 0 ? size : size / this._scale
+        const scale = this.scale
+        return scale === 0 ? size : size / scale
     }
 
     /**
@@ -70,5 +68,7 @@ export default abstract class Shape extends
         this._initFillable(props)
         this._initOutlinable(props)
         this._initCollidable(props)
+        // Last: the other props place this object relative to its parent, see Parentable
+        this._initParentable(props)
     }
 }

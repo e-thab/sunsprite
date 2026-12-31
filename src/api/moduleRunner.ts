@@ -284,6 +284,7 @@ function buildApiModuleSource(apiKeys: string[]): string {
  */
 function compileScript(source: string, label: string, apiKeys: string[], apiUrl: string): string {
     checkSyntax(source, label)
+    checkPreludeNames(source, label, apiKeys)
 
     // Guarded before transpiling, so it covers .js and .ts alike, and so a
     // TypeScript source map points the guard's own throw back at the loop
@@ -357,6 +358,78 @@ function checkSyntax(source: string, label: string): void {
     }
 
     checkGrammarRestrictions(source, label)
+}
+
+/**
+ * Rejects a top-level declaration that reuses a name compileScript's prelude
+ * already binds: an API name, a blocked global, or one of the runtime's own
+ * helpers. Both sides land in the same module scope, so V8 refuses the
+ * compiled module with "Identifier 'x' has already been declared", and with no
+ * location, for the same reason checkSyntax exists. checkSyntax can't catch it
+ * itself: it only sees the user's source, where the name is declared once.
+ */
+function checkPreludeNames(source: string, label: string, apiKeys: string[]): void {
+    const apiNames = new Set(apiKeys)
+    const reservedNames = new Set<string>([...BLOCKED_GLOBALS, IMPORT_HELPER, BLOCK_HELPER, LOOP_GUARD])
+
+    const sourceFile = ts.createSourceFile(label, source, ts.ScriptTarget.ES2020, true, scriptKindFor(label))
+    for (const name of topLevelDeclaredNames(sourceFile)) {
+        // An API name wins over a blocked one, matching compileScript.
+        const message = apiNames.has(name.text)
+            ? `'${name.text}' is already defined by Sunsprite and can't be redeclared.`
+            : reservedNames.has(name.text)
+                ? `'${name.text}' is a reserved name and can't be declared in a Sunsprite script.`
+                : undefined
+        if (!message) continue
+
+        const { line } = sourceFile.getLineAndCharacterOfPosition(name.getStart(sourceFile))
+        throw withLocation(new SyntaxError(message), { script: label, line: line + 1 })
+    }
+}
+
+/**
+ * The identifiers a script's top level binds at runtime, in source order:
+ * variables (destructured ones included), functions, classes, enums, and
+ * imports, which rewriteImports turns into `const`s. Anything TypeScript
+ * erases (`declare`, `import type`, interfaces, type aliases) binds nothing
+ * and is left out.
+ */
+function topLevelDeclaredNames(sourceFile: ts.SourceFile): ts.Identifier[] {
+    const names: ts.Identifier[] = []
+
+    const isAmbient = (node: ts.Node) =>
+        ts.canHaveModifiers(node) && !!ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.DeclareKeyword)
+
+    const addBinding = (name: ts.BindingName) => {
+        if (ts.isIdentifier(name)) {
+            names.push(name)
+            return
+        }
+        for (const element of name.elements) {
+            if (!ts.isOmittedExpression(element)) addBinding(element.name)
+        }
+    }
+
+    for (const statement of sourceFile.statements) {
+        if (ts.isVariableStatement(statement)) {
+            if (isAmbient(statement)) continue
+            for (const declaration of statement.declarationList.declarations) addBinding(declaration.name)
+        } else if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement)) {
+            if (!isAmbient(statement) && statement.name) names.push(statement.name)
+        } else if (ts.isImportDeclaration(statement)) {
+            const clause = statement.importClause
+            if (!clause || clause.isTypeOnly) continue
+            if (clause.name) names.push(clause.name)
+            const bindings = clause.namedBindings
+            if (bindings && ts.isNamespaceImport(bindings)) names.push(bindings.name)
+            if (bindings && ts.isNamedImports(bindings)) {
+                for (const element of bindings.elements) {
+                    if (!element.isTypeOnly) names.push(element.name)
+                }
+            }
+        }
+    }
+    return names
 }
 
 // Diagnostic codes TS only raises from a full semantic pass (the binder),

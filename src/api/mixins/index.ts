@@ -13,6 +13,7 @@ export * from './Orientable'
 export * from './Destructible'
 export * from './ScreenSpaced'
 export * from './Collidable'
+export * from './Parentable'
 
 import { type PositionableProps } from './Positionable'
 import { type SizableProps } from './Sizable'
@@ -24,9 +25,10 @@ import { type FillableProps } from './Fillable'
 import { type OutlinableProps } from './Outlinable'
 import { type OrientableProps } from './Orientable'
 import { type CollidableProps } from './Collidable'
+import { type ParentableProps } from './Parentable'
 
-export type AnyProps = InteractableProps | PositionableProps | RotatableProps | SizableProps | ViewableProps | AlignableProps | OrientableProps | CollidableProps
-export type GameObjectProps = PositionableProps & SizableProps & RotatableProps & InteractableProps & ViewableProps & AlignableProps & OrientableProps & CollidableProps /* ...etc. */
+export type AnyProps = InteractableProps | PositionableProps | RotatableProps | SizableProps | ViewableProps | AlignableProps | OrientableProps | CollidableProps | ParentableProps
+export type GameObjectProps = PositionableProps & SizableProps & RotatableProps & InteractableProps & ViewableProps & AlignableProps & OrientableProps & CollidableProps & ParentableProps /* ...etc. */
 export type ShapeProps = GameObjectProps & FillableProps & OutlinableProps
 // export const defaults: Required<GameObjectProps> = {
 //     x: 0,

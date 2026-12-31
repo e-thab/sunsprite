@@ -34,6 +34,7 @@ import Label from '@api/Label'
 import Line from '@api/Line'
 import HLine from '@api/HLine'
 import VLine from '@api/VLine'
+import Group from '@api/Group'
 import Sound from '@api/Sound'
 
 export const VERSION = '1.0'
@@ -1234,7 +1235,7 @@ class UserScene extends Scene {
 		// that don't exist at compile time (timer, camera, etc.)... look into this
 		const api = {
 			Phaser: PhaserRef,
-			Sprite, Rectangle, Circle, Label, Line, HLine, VLine, UI, Vector2, Timer, Warning, Sound,
+			Sprite, Rectangle, Circle, Label, Line, HLine, VLine, Group, UI, Vector2, Timer, Warning, Sound,
 			Clock: clock, Screen: screen, Camera: camera, Mouse: mouse, Background: background, Mixer: mixer, Colors, Anchor,
 			Output: { print: Output.print, error: Output.error, warn: Output.warn, clear: Output.clear },
 			forever, repeat, repeatUntil, repeatWhile, after, every, when, wait, load,

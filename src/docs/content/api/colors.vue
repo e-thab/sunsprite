@@ -9,15 +9,14 @@ export default {}
 </script>
 
 <script setup lang="ts">
-import { WebColors } from '@/api/Colors';
-import { CustomColors } from '@/api/Colors';
+import { TailwindColors, WebColors, CustomColors } from '@/api/Colors';
 </script>
 
 <template>
 	<!-- <DocSnippet><pre>enum Colors</pre></DocSnippet> -->
 
 	<DocSection id="content-1">
-		<p>A large set of named colors, whose values are hex color strings. Includes the full, extended set of <a target="_blank" href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">CSS & HTML color names</a> (AliceBlue, SeaGreen, Tomato, etc.) along with a handful of custom Sunsprite colors.</p>
+		<p>A large set of named colors, whose values are hex color strings. Includes the full, extended set of <a target="_blank" href="https://en.wikipedia.org/wiki/Web_colors#HTML_color_names">CSS & HTML color names</a> (AliceBlue, SeaGreen, Tomato, etc.), <a target="_blank" href="https://tailwindcss.com/docs/colors">Tailwind CSS's 50-950 number scale colors</a>, and a handful of custom Sunsprite colors.</p>
 	</DocSection>
 
 	<!-- <DocSection id="content-2">
@@ -37,6 +36,10 @@ import { CustomColors } from '@/api/Colors';
 
 	<DocSection id="web-colors" title="Web Colors">
 		<DocColorSwatches :colors="WebColors" />
+	</DocSection>
+
+	<DocSection id="tailwind-colors" title="Tailwind Colors">
+		<DocColorSwatches :colors="TailwindColors" />
 	</DocSection>
 
 	<DocSection id="custom-colors" title="Custom Colors">

@@ -14,11 +14,26 @@
  * and initializer-free consts in LibVars rather than real arrays.
  */
 export const libTypesDeclaration = `
-type GameObjectProps = PositionableProps & SizableProps & RotatableProps & InteractableProps & ViewableProps & AlignableProps & CollidableProps
+type GameObjectProps = PositionableProps & SizableProps & RotatableProps & InteractableProps & ViewableProps & AlignableProps & CollidableProps & ParentableProps
 type ShapeProps = GameObjectProps & FillableProps & OutlinableProps
 
 /** Any object touching() can check against: a Sprite, Label, Rectangle or Circle, or the UI version of one. */
 type Collidable = Sprite | Label | Rectangle | Circle | UI.Sprite | UI.Label | UI.Rectangle | UI.Circle
+
+/**
+ * Any object that can be a parent or child: a Sprite, Label, Rectangle, Circle or Group, or the UI
+ * version of one. A UI object's parent and children have to be UI objects too.
+ */
+type Parentable = Sprite | Label | Rectangle | Circle | Group | UI.Sprite | UI.Label | UI.Rectangle | UI.Circle | UI.Group
+
+/** One of the objects in a group: a Sprite, Label, Rectangle or Circle, or the UI version of one. */
+type GroupMember = Sprite | Label | Rectangle | Circle | UI.Sprite | UI.Label | UI.Rectangle | UI.Circle
+
+/** Properties Group.set() can give the objects in a group: any property of a Sprite, Label, Rectangle or Circle. */
+type GroupMemberProps = Partial<SpriteProps> | Partial<LabelProps> | Partial<RectangleProps> | Partial<CircleProps>
+
+/** Anything with a layer to send objects in front of or behind: any object that's drawn, or a group of them. */
+type Layered = Sprite | Label | Rectangle | Circle | Line | HLine | VLine | Group | UI.Sprite | UI.Label | UI.Rectangle | UI.Circle | UI.Line | UI.Group
 
 // TODO: Hide from API?
 declare namespace LibVars {

@@ -31,7 +31,11 @@ export type RotatableProps = {
 export function Rotatable<Base extends Class>(base: Base) {
     return class Rotatable extends base {
         _refObj?: ReferenceObject
+        /** Relative to the parent's rotation while there is one, world rotation otherwise. */
         _rotation: number = 0
+        // From Parentable, on the objects that compose it (Line doesn't)
+        declare _parent?: { _worldRotation(): number }
+        declare _propagate?: () => void
         /** Added to rotation on every set, used to implement forward direction logic */
         _rotationOffset: number = 0
 
@@ -102,23 +106,22 @@ export function Rotatable<Base extends Class>(base: Base) {
 
         /** Rotation angle in degrees. */
         get rotation(): number {
-            return this._rotation
+            return this._rotation + (this._parent?._worldRotation() ?? 0)
         }
         set rotation(degrees: number) {
-            this._rotation = degrees/* - rad2deg(this._radiansOffset)*/
+            this._setWorldRotation(degrees)
             // if (this._refObj) this._refObj.rotation = -deg2rad(degrees) - this._radiansOffset
             this._updateRefRotation()
         }
 
         /** Rotation angle in radians. */
         get radians(): number {
-            return deg2rad(this._rotation)
+            return deg2rad(this.rotation)
             // return this._refObj ? -this._refObj.rotation : deg2rad(this._rotation)
         }
         set radians(radians: number) {
-            this._rotation = rad2deg(radians)
+            this.rotation = rad2deg(radians)
             // if (this._refObj) this._refObj.rotation = -radians - this._radiansOffset
-            this._updateRefRotation()
         }
 
         /** The direction this object considers to be forward. (normalized) */
@@ -224,7 +227,7 @@ export function Rotatable<Base extends Class>(base: Base) {
 
                 // The anchor turns with the object, so find it at the current on-screen angle,
                 // then move the center so the anchor ends up where it started
-                const before = deg2rad(this._rotation - this._rotationOffset)
+                const before = deg2rad(this._drawnRotation())
                 const after = before + (unit === 'radians' ? amount : deg2rad(amount))
                 const ax = this.width * xFact
                 const ay = this.height * yFact
@@ -239,8 +242,39 @@ export function Rotatable<Base extends Class>(base: Base) {
             }
         }
 
+        /** Stores a new world rotation (as a local one, with a parent) without updating the Phaser object. */
+        _setWorldRotation(degrees: number) {
+            this._rotation = degrees - (this._parent?._worldRotation() ?? 0)
+        }
+
+        /** Parentable's hook: world rotation in degrees. */
+        _worldRotation(): number {
+            return this.rotation
+        }
+
+        /** Parentable's hook for local.rotation: relative to the parent, or world without one. */
+        _localRotation(): number {
+            return this._rotation
+        }
+
+        _setLocalRotation(degrees: number) {
+            this._rotation = degrees
+            this._updateRefRotation()
+        }
+
+        /**
+         * The angle this object is drawn at, in degrees: its rotation less its rotationOffset. Bounds
+         * and anchors are worked out at this angle. (A child's local space turns with rotation
+         * instead, so local x runs the way this object is facing.)
+         */
+        _drawnRotation(): number {
+            return this.rotation - this._rotationOffset
+        }
+
         _updateRefRotation() {
-            if (this._refObj) this._refObj.rotation = deg2rad(this._rotationOffset - this._rotation)
+            if (this._refObj) this._refObj.rotation = deg2rad(this._rotationOffset - this.rotation)
+            // Children turn with this object, and swing around it
+            this._propagate?.()
         }
     }
 }
