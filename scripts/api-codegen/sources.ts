@@ -30,6 +30,7 @@ export const MIXINS = [
     { file: apiPath('mixins', 'Timeable.ts'), typeName: undefined, functionName: 'Timeable' },
     { file: apiPath('mixins', 'Destructible.ts'), typeName: undefined, functionName: 'Destructible' },
     { file: apiPath('mixins', 'Collidable.ts'), typeName: 'CollidableProps', functionName: 'Collidable' },
+    { file: apiPath('mixins', 'Parentable.ts'), typeName: 'ParentableProps', functionName: 'Parentable' },
     // Shape-only, composed by Shape.ts rather than GameObject.ts — so they
     // reach Rectangle/Circle through `extends Shape`, not a mixin chain the
     // class itself writes out. Still listed here like any other mixin:
@@ -51,6 +52,8 @@ export const CONCRETE_CLASSES = [
     { file: apiPath('Line.ts'), typeName: 'LineProps', className: 'Line', constructorParams: undefined },
     { file: apiPath('HLine.ts'), typeName: 'HLineProps', className: 'HLine', constructorParams: undefined },
     { file: apiPath('VLine.ts'), typeName: 'VLineProps', className: 'VLine', constructorParams: undefined },
+    // Composes its own mixin chain (no GameObject: nothing to draw), like Line does.
+    { file: apiPath('Group.ts'), typeName: 'GroupProps', className: 'Group', constructorParams: undefined },
     // UI.Sprite, UI.Label, etc.: each takes its world class's props, so there's no props type of
     // their own to extract, and constructorParams names the world class's. apiLib.ts declares
     // them inside `namespace UI`; a snapshot's api.d.ts declares them as plain classes.
@@ -59,6 +62,7 @@ export const CONCRETE_CLASSES = [
     { file: apiPath('UI.ts'), typeName: undefined, className: 'UICircle', constructorParams: 'options?: CircleProps' },
     { file: apiPath('UI.ts'), typeName: undefined, className: 'UIRectangle', constructorParams: 'options?: RectangleProps' },
     { file: apiPath('UI.ts'), typeName: undefined, className: 'UILine', constructorParams: 'options?: LineProps' },
+    { file: apiPath('UI.ts'), typeName: undefined, className: 'UIGroup', constructorParams: 'options?: GroupProps' },
     // Not a GameObject and not a singleton: a plain class user code constructs
     // with an options object, so it takes the same typeName path the objects
     // above do. SoundProps has no base to intersect with, which both
@@ -150,8 +154,14 @@ export const TYPE_ALIASES = [
     { file: apiPath('Sprite.ts'), name: 'BlendModeName' },
     // The screenSpace getter's type on everything composing Alignable.
     { file: apiPath('mixins', 'Alignable.ts'), name: 'AlignableScreenSpace' },
+    // The screenSpace getter's type on Group, which composes Positionable without Alignable.
+    { file: apiPath('mixins', 'Positionable.ts'), name: 'PositionableScreenSpace' },
     // The worldSpace getter's type on UI objects (mixins/ScreenSpaced.ts).
     { file: apiPath('mixins', 'Alignable.ts'), name: 'AlignableWorldSpace' },
+    // The local getter's type on everything composing Parentable.
+    { file: apiPath('mixins', 'Parentable.ts'), name: 'LocalSpace' },
+    // The groupBounds getter's type, also from Parentable.
+    { file: apiPath('mixins', 'Parentable.ts'), name: 'GroupBounds' },
 ] as const
 
 /**

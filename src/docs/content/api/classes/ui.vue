@@ -15,7 +15,8 @@ export default {}
 new UI.Label(options?: LabelProps)
 new UI.Rectangle(options?: RectangleProps)
 new UI.Circle(options?: CircleProps)
-new UI.Line(options?: LineProps)</pre></DocSnippet>
+new UI.Line(options?: LineProps)
+new UI.Group(options?: GroupProps)</pre></DocSnippet>
 
 	<DocSection id="content-1">
 		<p>The UI version of each drawn class: a scoreboard, a health bar, a menu button. Each takes the same options and has the same members as its world class (<DocLink to="api/classes/sprite" />, <DocLink to="api/classes/label" />, <DocLink to="api/classes/rectangle" />, <DocLink to="api/classes/circle" />, <DocLink to="api/classes/line" />), with one difference: its position and size are in screen pixels, measured from the center of the screen, just like <DocLink to="api/globals/screen" />'s values.</p>

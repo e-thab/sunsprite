@@ -16,13 +16,13 @@ export default {}
 	</DocSection>
 
 	<DocProperties>
-		<DocProperty name="alpha" type="number">Transparency, decimal value that ranges from 0.0 (transparent) to 1.0 (opaque).</DocProperty>
+		<DocProperty name="alpha" type="number">Transparency, decimal value that ranges from 0.0 (transparent) to 1.0 (opaque). This is the object's own alpha: with a parent, it's drawn at its own alpha times its parent's.</DocProperty>
 		<DocProperty name="layer" type="number">The render order. Objects with higher layer values will show in front of objects with lower values.</DocProperty>
-		<DocProperty name="visible" type="boolean">Whether this object is currently visible.</DocProperty>
+		<DocProperty name="visible" type="boolean">Whether this object is currently visible. This is the object's own setting: hiding a parent hides its children too, without changing their visible.</DocProperty>
 	</DocProperties>
 
 	<DocMethods>
-		<DocMethod signature="show(): void">Show this object.</DocMethod>
-		<DocMethod signature="hide(): void">Hide this object.</DocMethod>
+		<DocMethod signature="show(): void">Show this object. The same as setting visible to true.</DocMethod>
+		<DocMethod signature="hide(): void">Hide this object. The same as setting visible to false.</DocMethod>
 	</DocMethods>
 </template>
